@@ -44,7 +44,7 @@ object CardLimitStore {
     private const val KEY_RECENT_EVENTS = "recent_events"
     private const val MAX_LOGS = 10
     const val DEFAULT_RESET_DAY = 1
-    const val DEFAULT_CARD_NAME = "하나카드 기업카드"
+    const val DEFAULT_CARD_NAME = "하나카드"
     const val DEFAULT_KEYWORDS = "하나"
 
     /** Widget title to use: the saved value, or [DEFAULT_CARD_NAME] when missing/blank. */

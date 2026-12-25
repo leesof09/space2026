@@ -162,7 +162,7 @@
                 android:id="@+id/etCardName"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
-                android:hint="예: 하나카드 기업카드"
+                android:hint="예: 하나카드"
                 android:inputType="text"
                 android:textSize="14sp" />
 

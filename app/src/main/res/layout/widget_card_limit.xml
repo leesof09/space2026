@@ -20,7 +20,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="하나카드 기업카드"
+            android:text="하나카드"
             android:textColor="#CCFFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
