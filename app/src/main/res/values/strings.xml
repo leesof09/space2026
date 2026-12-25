@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">카드 한도 위젯</string>
+    <string name="widget_name">카드 잔여한도 (2x2)</string>
+</resources>

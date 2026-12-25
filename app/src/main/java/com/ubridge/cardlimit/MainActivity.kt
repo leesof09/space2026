@@ -1,0 +1,161 @@
+package com.ubridge.cardlimit
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var tvPermissionStatus: TextView
+    private lateinit var tvPreviewRemaining: TextView
+    private lateinit var tvPreviewSub: TextView
+    private lateinit var etCardName: EditText
+    private lateinit var etKeywords: EditText
+    private lateinit var etMonthlyLimit: EditText
+    private lateinit var etUsedAmount: EditText
+    private lateinit var etAlertPercent: EditText
+    private lateinit var etTestSms: EditText
+    private lateinit var tvLogs: TextView
+
+    private val smsPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        updatePermissionStatus()
+        Toast.makeText(
+            this,
+            if (granted) "문자 수신 권한이 허용됐어요." else "권한이 거부되어 자동 업데이트가 안 됩니다.",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        tvPermissionStatus = findViewById(R.id.tvPermissionStatus)
+        tvPreviewRemaining = findViewById(R.id.tvPreviewRemaining)
+        tvPreviewSub = findViewById(R.id.tvPreviewSub)
+        etCardName = findViewById(R.id.etCardName)
+        etKeywords = findViewById(R.id.etKeywords)
+        etMonthlyLimit = findViewById(R.id.etMonthlyLimit)
+        etUsedAmount = findViewById(R.id.etUsedAmount)
+        etAlertPercent = findViewById(R.id.etAlertPercent)
+        etTestSms = findViewById(R.id.etTestSms)
+        tvLogs = findViewById(R.id.tvLogs)
+
+        findViewById<Button>(R.id.btnRequestPermission).setOnClickListener {
+            smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+        }
+
+        findViewById<Button>(R.id.btnSave).setOnClickListener {
+            saveAndRefresh()
+        }
+
+        findViewById<Button>(R.id.btnReset).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("사용누계 초기화")
+                .setMessage("이번 달 사용누계를 0원으로 초기화할까요?")
+                .setNegativeButton("취소", null)
+                .setPositiveButton("초기화") { _, _ ->
+                    CardLimitStore.resetUsed(this)
+                    CardLimitWidgetProvider.updateAllWidgets(this)
+                    render()
+                    Toast.makeText(this, "0원으로 초기화했어요.", Toast.LENGTH_SHORT).show()
+                }
+                .show()
+        }
+
+        findViewById<Button>(R.id.btnTestSms).setOnClickListener {
+            val sample = etTestSms.text.toString()
+            val parsed = CardSmsParser.parse(sample, etKeywords.text.toString())
+            if (parsed == null) {
+                Toast.makeText(this, "카드 문자로 인식하지 못했어요. 키워드·금액(원)을 확인해 주세요.", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            CardLimitStore.applyParsedSms(this, parsed)
+            CardLimitWidgetProvider.updateAllWidgets(this)
+            etTestSms.setText("")
+            render()
+            Toast.makeText(this, "테스트 문자를 반영했어요!", Toast.LENGTH_SHORT).show()
+        }
+
+        updatePermissionStatus()
+        render()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updatePermissionStatus()
+        render()
+        CardLimitWidgetProvider.updateAllWidgets(this)
+    }
+
+    private fun updatePermissionStatus() {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECEIVE_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+        tvPermissionStatus.text = if (granted) {
+            "SMS 수신 권한: 허용됨 (실시간 반영 중)"
+        } else {
+            "SMS 수신 권한: 필요함 (아래 버튼으로 허용해 주세요)"
+        }
+    }
+
+    private fun saveAndRefresh() {
+        val cardName = etCardName.text.toString().trim()
+        val keywords = etKeywords.text.toString().trim()
+        val limit = parseLong(etMonthlyLimit.text.toString())
+        val used = parseLong(etUsedAmount.text.toString())
+        val alertPct = etAlertPercent.text.toString().toIntOrNull() ?: 80
+
+        CardLimitStore.saveSettings(this, cardName, keywords, limit, used, alertPct)
+        CardLimitWidgetProvider.updateAllWidgets(this)
+        render()
+        Toast.makeText(this, "저장하고 위젯을 갱신했어요.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun render() {
+        val cfg = CardLimitStore.load(this)
+        val rem = cfg.remaining
+        val remText = if (rem < 0L) {
+            "-" + String.format(Locale.KOREA, "%,d원", -rem)
+        } else {
+            String.format(Locale.KOREA, "%,d원", rem)
+        }
+        tvPreviewRemaining.text = remText
+        tvPreviewSub.text = String.format(
+            Locale.KOREA,
+            "사용 %,d원 / 한도 %,d원 (%d%%) · %s",
+            cfg.usedAmount,
+            cfg.monthlyLimit,
+            cfg.usagePercent,
+            cfg.lastUpdated
+        )
+
+        etCardName.setText(cfg.cardName)
+        etKeywords.setText(cfg.keywords)
+        etMonthlyLimit.setText(cfg.monthlyLimit.toString())
+        etUsedAmount.setText(cfg.usedAmount.toString())
+        etAlertPercent.setText(cfg.alertPercent.toString())
+
+        val logs = CardLimitStore.getLogs(this)
+        tvLogs.text = if (logs.isEmpty()) {
+            "아직 수신된 카드 문자가 없어요."
+        } else {
+            logs.joinToString("\n\n")
+        }
+    }
+
+    private fun parseLong(raw: String): Long =
+        raw.replace(",", "").trim().toLongOrNull() ?: 0L
+}
