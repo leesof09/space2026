@@ -1,6 +1,8 @@
 package com.ubridge.cardlimit
 
 import android.app.Notification
+import android.os.Bundle
+import android.os.Parcelable
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -25,13 +27,16 @@ class CardNotificationListenerService : NotificationListenerService() {
         if (flags and Notification.FLAG_ONGOING_EVENT != 0) return
 
         val extras = notification.extras ?: return
+        @Suppress("DEPRECATION")
+        val messageBundles: Array<Parcelable>? = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
         val body = combineNotificationText(
             title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
             subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString(),
             text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
             bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
             textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-                ?.mapNotNull { it?.toString() }
+                ?.mapNotNull { it?.toString() },
+            messages = extractMessageTexts(messageBundles)
         )
         if (body.isBlank()) return
 
@@ -51,16 +56,30 @@ class CardNotificationListenerService : NotificationListenerService() {
         /** Notifications older than this are ignored (e.g. replayed after reboot or re-enabling access). */
         const val STALE_POST_MS = 2 * 60_000L
 
+        /** Reads the "text" field of each MessagingStyle message bundle (oldest -> newest). */
+        fun extractMessageTexts(bundles: Array<Parcelable>?): List<String> {
+            if (bundles == null) return emptyList()
+            return bundles.mapNotNull { item ->
+                val bundle = item as? Bundle ?: return@mapNotNull null
+                bundle.getCharSequence("text")?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            }
+        }
+
         /**
          * Combines the notification text fields into one message body: title, sub text, text,
          * big text, and text lines, skipping blanks and shorter duplicates of a fuller field.
+         *
+         * When [messages] (MessagingStyle EXTRA_MESSAGES) is present, only the newest message is
+         * trusted as the transaction body; other fields are folded in only when they belong to that
+         * newest message, so an older message's 취소 header or amount never mixes with it.
          */
         fun combineNotificationText(
             title: String?,
             subText: String?,
             text: String?,
             bigText: String?,
-            textLines: List<String>?
+            textLines: List<String>?,
+            messages: List<String>? = null
         ): String {
             val parts = ArrayList<String>()
             fun add(value: String?) {
@@ -72,9 +91,30 @@ class CardNotificationListenerService : NotificationListenerService() {
             }
             add(title)
             add(subText)
-            add(text)
-            add(bigText)
-            textLines?.forEach { add(it) }
+            val latestMessage = messages?.lastOrNull { it.isNotBlank() }?.trim()
+            if (latestMessage != null) {
+                add(latestMessage)
+                listOf(text, bigText).forEach { field ->
+                    val trimmed = field?.trim().orEmpty()
+                    if (trimmed.isNotEmpty() &&
+                        (trimmed.contains(latestMessage) || latestMessage.contains(trimmed))
+                    ) {
+                        add(trimmed)
+                    }
+                }
+                textLines?.forEach { line ->
+                    val trimmed = line.trim()
+                    if (trimmed.isNotEmpty() &&
+                        (latestMessage.contains(trimmed) || trimmed.contains(latestMessage))
+                    ) {
+                        add(trimmed)
+                    }
+                }
+            } else {
+                add(text)
+                add(bigText)
+                textLines?.forEach { add(it) }
+            }
             return parts.joinToString("\n")
         }
     }

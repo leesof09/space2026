@@ -42,10 +42,16 @@ object CardLimitStore {
     private const val KEY_RESET_DAY = "reset_day"
     private const val KEY_LOGS = "sms_logs"
     private const val KEY_RECENT_EVENTS = "recent_events"
+    private const val KEY_LAST_AVAILABLE_MAP = "last_available_map"
     private const val MAX_LOGS = 10
     const val DEFAULT_RESET_DAY = 1
     const val DEFAULT_CARD_NAME = "하나카드"
     const val DEFAULT_KEYWORDS = "하나"
+
+    /** Key used for the last seen available amount when a message has no card suffix. */
+    const val AVAILABLE_KEY_DEFAULT = "default"
+    private val AVAILABLE_ENTRY_REGEX = Regex("""\"([^\"]+)\"\s*:\s*(-?[0-9]+)""")
+    private val AVAILABLE_KEY_ESCAPE_REGEX = Regex("""[\\\"]""")
 
     /** Widget title to use: the saved value, or [DEFAULT_CARD_NAME] when missing/blank. */
     fun resolveCardName(raw: String?): String = if (raw.isNullOrBlank()) DEFAULT_CARD_NAME else raw
@@ -104,6 +110,9 @@ object CardLimitStore {
                 .putLong(KEY_USED, 0L)
                 .putString(KEY_LAST_RESET_MONTH, cur)
                 .putString(KEY_LAST_UPDATED, "${nowShort()} 자동초기화")
+                // New cycle restores the card's available amount, so the previous cycle's
+                // baseline must be forgotten or the first approval would look like a cancel.
+                .remove(KEY_LAST_AVAILABLE_MAP)
                 .apply()
             appendLog(context, "[월간 자동 초기화] ${last} -> $cur (매월 ${resetDay}일 기준) 사용누계 0원")
             return true
@@ -150,8 +159,95 @@ object CardLimitStore {
     }
 
     /** Identifies a card event so the same approval/cancel delivered via two channels is counted once. */
-    fun eventSignature(parsed: ParsedSms): String =
-        "${if (parsed.isCancel) 1 else 0}|${parsed.amount}|${parsed.cumulativeAmount ?: -1L}"
+    fun eventSignature(parsed: ParsedSms): String = buildString {
+        append(if (parsed.isCancel) 1 else 0)
+        append('|').append(parsed.amount)
+        append('|').append(parsed.cumulativeAmount ?: -1L)
+        if (parsed.availableAmount != null) append('|').append(parsed.availableAmount)
+    }
+
+    /** Per-card key for the last seen available amount: [cardKey] or [AVAILABLE_KEY_DEFAULT]. */
+    fun availableKey(cardKey: String?): String =
+        if (cardKey.isNullOrBlank()) AVAILABLE_KEY_DEFAULT else cardKey
+
+    /**
+     * Decides whether an event is really a cancel.
+     *
+     * - An explicit cancel keyword/negative amount ([explicitCancel]) is always trusted.
+     * - Otherwise, the card's available amount trend decides: up = cancel/refund, down = approval.
+     *   (RCS card notices sometimes arrive without the leading 취소 header line.)
+     * - With no usable baseline, the explicit flag is kept.
+     */
+    fun resolveEffectiveCancel(explicitCancel: Boolean, availableAmount: Long?, lastAvailable: Long?): Boolean {
+        if (explicitCancel) return true
+        if (availableAmount != null && lastAvailable != null && lastAvailable > 0L) {
+            if (availableAmount > lastAvailable) return true
+            if (availableAmount < lastAvailable) return false
+        }
+        return explicitCancel
+    }
+
+    /** Short reason label for how the cancel flag was decided (null when not by available trend). */
+    fun availableDecisionLabel(explicitCancel: Boolean, availableAmount: Long?, lastAvailable: Long?): String? {
+        if (explicitCancel) return null
+        if (availableAmount != null && lastAvailable != null && lastAvailable > 0L) {
+            return when {
+                availableAmount > lastAvailable -> "가능액 증가"
+                availableAmount < lastAvailable -> "가능액 감소"
+                else -> null
+            }
+        }
+        return null
+    }
+
+    /** Result of deciding a message with the per-card available-amount memory. */
+    data class AvailableOutcome(
+        val effectiveCancel: Boolean,
+        val decisionLabel: String?,
+        val nextMap: Map<String, Long>
+    )
+
+    /**
+     * Pure combination of [resolveEffectiveCancel] and the next per-card available-amount map.
+     * A non-null [availableAmount] replaces that card's remembered value.
+     */
+    fun applyAvailableTracking(
+        explicitCancel: Boolean,
+        cardKey: String?,
+        availableAmount: Long?,
+        map: Map<String, Long>
+    ): AvailableOutcome {
+        val key = availableKey(cardKey)
+        val lastAvailable = map[key]
+        val effectiveCancel = resolveEffectiveCancel(explicitCancel, availableAmount, lastAvailable)
+        val label = availableDecisionLabel(explicitCancel, availableAmount, lastAvailable)
+        val nextMap = if (availableAmount != null) map + (key to availableAmount) else map
+        return AvailableOutcome(effectiveCancel, label, nextMap)
+    }
+
+    /** Available-amount memory after a monthly rollover or manual reset: all baselines forgotten. */
+    fun clearedAvailableMap(): Map<String, Long> = emptyMap()
+
+    /** Serializes the per-card available-amount map as a JSON object ({"card_0000":9990000}). */
+    fun serializeAvailableMap(map: Map<String, Long>): String =
+        map.entries.joinToString(prefix = "{", postfix = "}", separator = ",") { (k, v) ->
+            val key = AVAILABLE_KEY_ESCAPE_REGEX.replace(k) { m ->
+                if (m.value == "\\") "\\\\" else "\\\""
+            }
+            "\"$key\":$v"
+        }
+
+    /** Parses the JSON object produced by [serializeAvailableMap]; malformed input yields an empty map. */
+    fun parseAvailableMap(raw: String?): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val out = LinkedHashMap<String, Long>()
+        AVAILABLE_ENTRY_REGEX.findAll(raw).forEach { m ->
+            val key = m.groupValues[1]
+            val value = m.groupValues[2].toLongOrNull() ?: return@forEach
+            if (key.isNotBlank()) out[key] = value
+        }
+        return out
+    }
 
     /** Pure check: has [signature] already been applied within [windowMs] of [nowMs]? */
     fun isDuplicateEvent(
@@ -205,30 +301,37 @@ object CardLimitStore {
         val recent = parseRecentEvents(p.getString(KEY_RECENT_EVENTS, null))
         if (isDuplicateEvent(signature, nowMs, recent)) return null
 
+        val availableMap = parseAvailableMap(p.getString(KEY_LAST_AVAILABLE_MAP, null))
+        val outcome = applyAvailableTracking(parsed.isCancel, parsed.cardKey, parsed.availableAmount, availableMap)
+        val effectiveIsCancel = outcome.effectiveCancel
+        val decisionSuffix = outcome.decisionLabel?.let { " ($it)" } ?: ""
+
         val currentUsed = p.getLong(KEY_USED, 0L)
         val newUsed = when {
             parsed.cumulativeAmount != null -> parsed.cumulativeAmount.coerceAtLeast(0L)
-            parsed.isCancel -> (currentUsed - parsed.amount).coerceAtLeast(0L)
+            effectiveIsCancel -> (currentUsed - parsed.amount).coerceAtLeast(0L)
             else -> currentUsed + parsed.amount
         }
-        val tag = if (parsed.isCancel) "취소" else "승인"
+        val tag = if (effectiveIsCancel) "취소" else "승인"
         val amtText = String.format(Locale.KOREA, "%,d원", parsed.amount)
         val label = if (parsed.cumulativeAmount != null) {
             "누적 기준 ${String.format(Locale.KOREA, "%,d원", newUsed)}"
         } else {
-            "$tag $amtText"
+            "$tag$decisionSuffix $amtText"
         }
         val nextRecent = pruneRecentEvents(recent + RecentEvent(signature, nowMs), nowMs)
         p.edit()
             .putLong(KEY_USED, newUsed)
             .putString(KEY_LAST_UPDATED, "${nowShort()} ($label)")
             .putString(KEY_RECENT_EVENTS, serializeRecentEvents(nextRecent))
+            .putString(KEY_LAST_AVAILABLE_MAP, serializeAvailableMap(outcome.nextMap))
             .apply()
 
         val summary = buildString {
             append(nowShort())
             append(" · ")
             append(tag)
+            append(decisionSuffix)
             append(" ")
             append(amtText)
             if (parsed.cumulativeAmount != null) {
@@ -252,6 +355,9 @@ object CardLimitStore {
             .putLong(KEY_USED, 0L)
             .putString(KEY_LAST_UPDATED, "${nowShort()} 초기화")
             .putString(KEY_LAST_RESET_MONTH, currentCycleKey(resetDay))
+            // Forget previous available-amount baselines so the first approval after the reset
+            // (when the limit is restored and available jumps up) is not treated as a cancel.
+            .remove(KEY_LAST_AVAILABLE_MAP)
             .apply()
         appendLog(context, "${nowShort()} · 수동 초기화 (0원)")
     }
