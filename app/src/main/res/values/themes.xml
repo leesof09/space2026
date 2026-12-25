@@ -1,9 +1,29 @@
 <resources>
-    <style name="Theme.CardLimitWidget" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <!-- The app screen uses fixed light surfaces (#F6F7F9 / #FFFFFF), so keep the theme light
+         and pin text/input colors to dark values. Otherwise, with a DayNight theme on a device
+         in dark mode, EditText text, hints and underlines turn white and become invisible. -->
+    <style name="Theme.CardLimitWidget" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">#111214</item>
         <item name="colorPrimaryVariant">#000000</item>
         <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#111214</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#111214</item>
+        <item name="android:colorBackground">#F6F7F9</item>
+        <item name="colorError">#D32F2F</item>
+
+        <item name="android:textColorPrimary">#111214</item>
+        <item name="android:textColorSecondary">#6B7078</item>
+        <item name="android:textColorHint">#9AA0A8</item>
+        <item name="colorControlNormal">#9AA0A8</item>
+        <item name="colorControlActivated">#111214</item>
+        <item name="colorControlHighlight">#33111214</item>
+
+        <item name="android:windowBackground">#F6F7F9</item>
         <item name="android:statusBarColor">#F6F7F9</item>
         <item name="android:windowLightStatusBar">true</item>
+        <!-- API 29+ attribute; ignored on older versions. Blocks the system's forced dark-mode inversion. -->
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

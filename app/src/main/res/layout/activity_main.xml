@@ -162,8 +162,11 @@
                 android:id="@+id/etCardName"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
+                android:backgroundTint="#9AA0A8"
                 android:hint="예: 하나카드"
                 android:inputType="text"
+                android:textColor="#111214"
+                android:textColorHint="#9AA0A8"
                 android:textSize="14sp" />
 
             <TextView
@@ -178,8 +181,11 @@
                 android:id="@+id/etKeywords"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
+                android:backgroundTint="#9AA0A8"
                 android:hint="예: 하나"
                 android:inputType="text"
+                android:textColor="#111214"
+                android:textColorHint="#9AA0A8"
                 android:textSize="14sp" />
 
             <TextView
@@ -202,8 +208,11 @@
                 android:id="@+id/etMonthlyLimit"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
+                android:backgroundTint="#9AA0A8"
                 android:hint="예: 2000000"
                 android:inputType="number"
+                android:textColor="#111214"
+                android:textColorHint="#9AA0A8"
                 android:textSize="14sp" />
 
             <TextView
@@ -218,8 +227,11 @@
                 android:id="@+id/etUsedAmount"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
+                android:backgroundTint="#9AA0A8"
                 android:hint="0"
                 android:inputType="number"
+                android:textColor="#111214"
+                android:textColorHint="#9AA0A8"
                 android:textSize="14sp" />
 
             <TextView
@@ -234,9 +246,12 @@
                 android:id="@+id/etResetDay"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
+                android:backgroundTint="#9AA0A8"
                 android:hint="1"
                 android:inputType="number"
                 android:maxLength="2"
+                android:textColor="#111214"
+                android:textColorHint="#9AA0A8"
                 android:textSize="14sp" />
 
             <TextView
@@ -259,8 +274,11 @@
                 android:id="@+id/etAlertPercent"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
+                android:backgroundTint="#9AA0A8"
                 android:hint="80"
                 android:inputType="number"
+                android:textColor="#111214"
+                android:textColorHint="#9AA0A8"
                 android:textSize="14sp" />
 
             <LinearLayout
@@ -313,10 +331,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:backgroundTint="#9AA0A8"
                 android:gravity="top|start"
                 android:hint="예) [하나카드] 승인 35,000원 스타벅스 누적 450,000원"
                 android:inputType="textMultiLine"
                 android:minLines="2"
+                android:textColor="#111214"
+                android:textColorHint="#9AA0A8"
                 android:textSize="13sp" />
 
             <Button
