@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="카드 한도 위젯"
+            android:text="UB 카드한도"
             android:textColor="#111214"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -162,7 +162,7 @@
                 android:id="@+id/etCardName"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
-                android:hint="예: 법인카드"
+                android:hint="예: 하나카드 기업카드"
                 android:inputType="text"
                 android:textSize="14sp" />
 
@@ -178,9 +178,17 @@
                 android:id="@+id/etKeywords"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
-                android:hint="예: 하나,삼성,법인"
+                android:hint="예: 하나"
                 android:inputType="text"
                 android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="기본 키워드 &quot;하나&quot;로 하나카드 기업카드 2장의 승인·취소 문자를 모두 합산해 한도 하나로 관리해요."
+                android:textColor="#9AA0A8"
+                android:textSize="11sp" />
 
             <TextView
                 android:layout_width="wrap_content"

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">카드 한도 위젯</string>
+    <string name="app_name">UB 카드한도</string>
     <string name="widget_name">카드 잔여한도 (2x2)</string>
     <string name="widget_1x1_name">카드 잔여한도 (1x1)</string>
     <string name="notification_listener_label">카드 알림 읽기 (RCS·채팅+·앱 알림)</string>

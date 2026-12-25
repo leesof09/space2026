@@ -1,0 +1,10 @@
+# Local signing material — never commit (public repository)
+*.jks
+*.keystore
+keystore.properties
+
+# Local build output
+.gradle/
+build/
+app/build/
+local.properties

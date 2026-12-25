@@ -44,6 +44,14 @@ object CardLimitStore {
     private const val KEY_RECENT_EVENTS = "recent_events"
     private const val MAX_LOGS = 10
     const val DEFAULT_RESET_DAY = 1
+    const val DEFAULT_CARD_NAME = "하나카드 기업카드"
+    const val DEFAULT_KEYWORDS = "하나"
+
+    /** Widget title to use: the saved value, or [DEFAULT_CARD_NAME] when missing/blank. */
+    fun resolveCardName(raw: String?): String = if (raw.isNullOrBlank()) DEFAULT_CARD_NAME else raw
+
+    /** Keyword CSV to use: the saved value, or [DEFAULT_KEYWORDS] when nothing was saved yet. */
+    fun resolveKeywords(raw: String?): String = raw ?: DEFAULT_KEYWORDS
 
     /** The same card event arriving twice (SMS_RECEIVED + notification listener) within this window is counted once. */
     const val DEDUP_WINDOW_MS = 15_000L
@@ -108,8 +116,8 @@ object CardLimitStore {
         val p = prefs(context)
         val resetDay = p.getInt(KEY_RESET_DAY, DEFAULT_RESET_DAY).coerceIn(1, 31)
         return CardConfig(
-            cardName = p.getString(KEY_CARD_NAME, "법인카드") ?: "법인카드",
-            keywords = p.getString(KEY_KEYWORDS, "하나,삼성") ?: "하나,삼성",
+            cardName = resolveCardName(p.getString(KEY_CARD_NAME, null)),
+            keywords = resolveKeywords(p.getString(KEY_KEYWORDS, null)),
             monthlyLimit = p.getLong(KEY_LIMIT, 2_000_000L),
             usedAmount = p.getLong(KEY_USED, 0L),
             alertPercent = p.getInt(KEY_ALERT_PCT, 80).coerceIn(10, 100),
@@ -130,7 +138,7 @@ object CardLimitStore {
     ) {
         val clampedResetDay = resetDay.coerceIn(1, 31)
         prefs(context).edit()
-            .putString(KEY_CARD_NAME, cardName.ifBlank { "법인카드" })
+            .putString(KEY_CARD_NAME, resolveCardName(cardName))
             .putString(KEY_KEYWORDS, keywords.trim())
             .putLong(KEY_LIMIT, monthlyLimit.coerceAtLeast(0L))
             .putLong(KEY_USED, usedAmount.coerceAtLeast(0L))
