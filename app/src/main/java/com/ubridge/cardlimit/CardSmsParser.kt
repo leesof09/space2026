@@ -11,6 +11,10 @@ object CardSmsParser {
     private val CUMULATIVE_REGEX = Regex("""누적\s*([0-9,]+)\s*원""")
     private val AMOUNT_REGEX = Regex("""([0-9][0-9,]*)\s*원""")
     private val CARD_EVENT_REGEX = Regex("""(승인|결제|취소|일시불|할부|해외승인|체크승인)""")
+    private val WHITESPACE_REGEX = Regex("""\s+""")
+
+    /** True when [text] carries a concrete won amount such as "29,000원". */
+    fun hasWonAmount(text: String): Boolean = AMOUNT_REGEX.containsMatchIn(text)
 
     fun parse(body: String, keywordsCsv: String): ParsedSms? {
         val text = body.trim()
@@ -21,7 +25,7 @@ object CardSmsParser {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-        val normalized = text.replace("\\s+".toRegex(), "")
+        val normalized = text.replace(WHITESPACE_REGEX, "")
         val matchesKeyword = if (keywords.isEmpty()) {
             CARD_EVENT_REGEX.containsMatchIn(text)
         } else {
@@ -51,8 +55,7 @@ object CardSmsParser {
         if (amount <= 0L && cumulativeAmount == null) return null
 
         val snippet = text
-            .replace("\n", " ")
-            .replace("\\s+".toRegex(), " ")
+            .replace(WHITESPACE_REGEX, " ")
             .take(40)
 
         return ParsedSms(

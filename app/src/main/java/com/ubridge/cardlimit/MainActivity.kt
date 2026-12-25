@@ -1,9 +1,12 @@
 package com.ubridge.cardlimit
 
 import android.Manifest
+import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -17,6 +20,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvPermissionStatus: TextView
+    private lateinit var tvNotificationAccessStatus: TextView
     private lateinit var tvPreviewRemaining: TextView
     private lateinit var tvPreviewSub: TextView
     private lateinit var etCardName: EditText
@@ -44,6 +48,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         tvPermissionStatus = findViewById(R.id.tvPermissionStatus)
+        tvNotificationAccessStatus = findViewById(R.id.tvNotificationAccessStatus)
         tvPreviewRemaining = findViewById(R.id.tvPreviewRemaining)
         tvPreviewSub = findViewById(R.id.tvPreviewSub)
         etCardName = findViewById(R.id.etCardName)
@@ -57,6 +62,10 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnRequestPermission).setOnClickListener {
             smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+        }
+
+        findViewById<Button>(R.id.btnRequestNotificationAccess).setOnClickListener {
+            openNotificationAccessSettings()
         }
 
         findViewById<Button>(R.id.btnSave).setOnClickListener {
@@ -84,7 +93,11 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "카드 문자로 인식하지 못했어요. 키워드·금액(원)을 확인해 주세요.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            CardLimitStore.applyParsedSms(this, parsed)
+            val newUsed = CardLimitStore.applyParsedSms(this, parsed)
+            if (newUsed == null) {
+                Toast.makeText(this, "15초 안에 같은 금액의 거래가 이미 반영돼 건너뛰었어요.", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
             CardLimitWidgetProvider.updateAllWidgets(this)
             etTestSms.setText("")
             render()
@@ -111,6 +124,31 @@ class MainActivity : AppCompatActivity() {
             "SMS 수신 권한: 허용됨 (실시간 반영 중)"
         } else {
             "SMS 수신 권한: 필요함 (아래 버튼으로 허용해 주세요)"
+        }
+
+        tvNotificationAccessStatus.text = if (isNotificationAccessGranted()) {
+            "알림 접근 권한: 허용됨 (RCS·채팅+·앱 알림 자동 반영)"
+        } else {
+            "알림 접근 권한: 꺼짐 (RCS/카드 앱 알림 받으려면 허용해 주세요)"
+        }
+    }
+
+    /** True when this app's [CardNotificationListenerService] is enabled in Notification access. */
+    private fun isNotificationAccessGranted(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            "enabled_notification_listeners"
+        ) ?: return false
+        return enabled.split(':').any { entry ->
+            entry.substringBefore('/') == packageName
+        }
+    }
+
+    private fun openNotificationAccessSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (_: Exception) {
+            Toast.makeText(this, "알림 접근 설정 화면을 열지 못했어요. 설정 → 알림 접근에서 허용해 주세요.", Toast.LENGTH_LONG).show()
         }
     }
 

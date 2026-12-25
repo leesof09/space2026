@@ -23,6 +23,7 @@ class CardLimitWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        /** Refreshes both the 2x2 widget and the 1x1 mini widget. */
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
@@ -31,6 +32,19 @@ class CardLimitWidgetProvider : AppWidgetProvider() {
             for (id in ids) {
                 updateWidget(context, manager, id)
             }
+            CardLimitMiniWidgetProvider.updateAllWidgets(context)
+        }
+
+        internal fun openAppPendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            return PendingIntent.getActivity(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
 
         private fun updateWidget(
@@ -77,16 +91,7 @@ class CardLimitWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tvWidgetSummary, summaryLine)
             views.setTextViewText(R.id.tvWidgetUpdated, cfg.lastUpdated)
 
-            val intent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widgetRoot, pendingIntent)
+            views.setOnClickPendingIntent(R.id.widgetRoot, openAppPendingIntent(context))
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }

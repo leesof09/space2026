@@ -15,7 +15,7 @@ class SmsReceiver : BroadcastReceiver() {
         val config = CardLimitStore.load(context)
         val parsed = CardSmsParser.parse(fullBody, config.keywords) ?: return
 
-        CardLimitStore.applyParsedSms(context, parsed)
+        CardLimitStore.applyParsedSms(context, parsed) ?: return
         CardLimitWidgetProvider.updateAllWidgets(context)
     }
 }

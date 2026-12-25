@@ -104,6 +104,33 @@
                 android:backgroundTint="#111214"
                 android:text="SMS 수신 권한 허용하기"
                 android:textColor="#FFFFFF" />
+
+            <TextView
+                android:id="@+id/tvNotificationAccessStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="알림 접근 권한 확인 중"
+                android:textColor="#111214"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="채팅+(RCS)·카드 앱 푸시 알림까지 자동 반영하려면 알림 접근을 허용해 주세요."
+                android:textColor="#9AA0A8"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnRequestNotificationAccess"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#111214"
+                android:text="알림 접근 권한 설정 열기"
+                android:textColor="#FFFFFF" />
         </LinearLayout>
 
         <!-- Settings -->
