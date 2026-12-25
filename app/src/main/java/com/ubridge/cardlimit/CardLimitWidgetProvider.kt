@@ -43,13 +43,15 @@ class CardLimitWidgetProvider : AppWidgetProvider() {
 
             views.setTextViewText(R.id.tvWidgetCardName, cfg.cardName)
 
+            // Big number in 만원 units (floored so the remaining balance is never overstated)
             val rem = cfg.remaining
-            val remText = if (rem < 0L) {
-                "-" + String.format(Locale.KOREA, "%,d원", -rem)
-            } else {
-                String.format(Locale.KOREA, "%,d원", rem)
-            }
-            views.setTextViewText(R.id.tvWidgetRemaining, remText)
+            val manWon = cfg.remainingManWon
+            views.setTextViewText(R.id.tvWidgetRemainingNum, manWon.toString())
+            views.setTextColor(
+                R.id.tvWidgetRemainingNum,
+                Color.parseColor(if (manWon < 0L) "#FF6B63" else "#FFFFFF")
+            )
+            views.setTextViewText(R.id.tvWidgetUnit, "만원")
 
             val pct = cfg.usagePercent
             val (statusText, statusColor) = when {
@@ -64,6 +66,7 @@ class CardLimitWidgetProvider : AppWidgetProvider() {
 
             views.setProgressBar(R.id.pbWidgetUsage, 100, pct.coerceIn(0, 100), false)
 
+            // Exact won figures kept in the small summary line for transparency
             val summaryLine = String.format(
                 Locale.KOREA,
                 "사용 %,d / %,d (%d%%)",

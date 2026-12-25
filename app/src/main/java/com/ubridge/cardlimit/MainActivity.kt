@@ -2,6 +2,7 @@ package com.ubridge.cardlimit
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
@@ -22,6 +23,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etKeywords: EditText
     private lateinit var etMonthlyLimit: EditText
     private lateinit var etUsedAmount: EditText
+    private lateinit var etResetDay: EditText
     private lateinit var etAlertPercent: EditText
     private lateinit var etTestSms: EditText
     private lateinit var tvLogs: TextView
@@ -48,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         etKeywords = findViewById(R.id.etKeywords)
         etMonthlyLimit = findViewById(R.id.etMonthlyLimit)
         etUsedAmount = findViewById(R.id.etUsedAmount)
+        etResetDay = findViewById(R.id.etResetDay)
         etAlertPercent = findViewById(R.id.etAlertPercent)
         etTestSms = findViewById(R.id.etTestSms)
         tvLogs = findViewById(R.id.tvLogs)
@@ -116,9 +119,10 @@ class MainActivity : AppCompatActivity() {
         val keywords = etKeywords.text.toString().trim()
         val limit = parseLong(etMonthlyLimit.text.toString())
         val used = parseLong(etUsedAmount.text.toString())
+        val resetDay = etResetDay.text.toString().trim().toIntOrNull()?.coerceIn(1, 31) ?: 1
         val alertPct = etAlertPercent.text.toString().toIntOrNull() ?: 80
 
-        CardLimitStore.saveSettings(this, cardName, keywords, limit, used, alertPct)
+        CardLimitStore.saveSettings(this, cardName, keywords, limit, used, alertPct, resetDay)
         CardLimitWidgetProvider.updateAllWidgets(this)
         render()
         Toast.makeText(this, "저장하고 위젯을 갱신했어요.", Toast.LENGTH_SHORT).show()
@@ -126,19 +130,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         val cfg = CardLimitStore.load(this)
-        val rem = cfg.remaining
-        val remText = if (rem < 0L) {
-            "-" + String.format(Locale.KOREA, "%,d원", -rem)
-        } else {
-            String.format(Locale.KOREA, "%,d원", rem)
-        }
-        tvPreviewRemaining.text = remText
+        val manWon = cfg.remainingManWon
+        tvPreviewRemaining.text = manWon.toString()
+        tvPreviewRemaining.setTextColor(
+            Color.parseColor(if (manWon < 0L) "#FF6B63" else "#FFFFFF")
+        )
         tvPreviewSub.text = String.format(
             Locale.KOREA,
-            "사용 %,d원 / 한도 %,d원 (%d%%) · %s",
+            "남음 %,d원 · 사용 %,d / %,d (%d%%)\n매월 %d일 초기화 · %s",
+            cfg.remaining,
             cfg.usedAmount,
             cfg.monthlyLimit,
             cfg.usagePercent,
+            cfg.resetDay,
             cfg.lastUpdated
         )
 
@@ -146,6 +150,7 @@ class MainActivity : AppCompatActivity() {
         etKeywords.setText(cfg.keywords)
         etMonthlyLimit.setText(cfg.monthlyLimit.toString())
         etUsedAmount.setText(cfg.usedAmount.toString())
+        etResetDay.setText(cfg.resetDay.toString())
         etAlertPercent.setText(cfg.alertPercent.toString())
 
         val logs = CardLimitStore.getLogs(this)

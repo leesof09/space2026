@@ -35,22 +35,45 @@
                 android:textColor="#B3FFFFFF"
                 android:textSize="12sp" />
 
-            <TextView
-                android:id="@+id/tvPreviewRemaining"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="2,000,000원"
-                android:textColor="#FFFFFF"
-                android:textSize="28sp"
-                android:textStyle="bold" />
+                android:baselineAligned="true"
+                android:gravity="bottom|start"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvPreviewRemaining"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
+                    android:maxLines="1"
+                    android:text="200"
+                    android:textColor="#FFFFFF"
+                    android:textSize="60sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvPreviewUnit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:includeFontPadding="false"
+                    android:text="만원"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tvPreviewSub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="사용 0원 / 한도 2,000,000원 (0%)"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="2dp"
+                android:text="남음 2,000,000원 · 사용 0 / 2,000,000 (0%)\n매월 1일 초기화 · 업데이트 전"
                 android:textColor="#CCFFFFFF"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -163,6 +186,31 @@
                 android:hint="0"
                 android:inputType="number"
                 android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="매월 자동 초기화 날짜 (1~31일)"
+                android:textColor="#6B7078"
+                android:textSize="12sp" />
+
+            <EditText
+                android:id="@+id/etResetDay"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:hint="1"
+                android:inputType="number"
+                android:maxLength="2"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="그 날짜가 지나면 사용누계가 자동으로 0원이 돼요. 29~31일은 그 달의 마지막 날에 초기화돼요."
+                android:textColor="#9AA0A8"
+                android:textSize="11sp" />
 
             <TextView
                 android:layout_width="wrap_content"

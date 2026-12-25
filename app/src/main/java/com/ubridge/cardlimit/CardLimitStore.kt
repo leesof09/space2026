@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -14,9 +15,14 @@ data class CardConfig(
     val usedAmount: Long,
     val alertPercent: Int,
     val lastUpdated: String,
-    val lastResetMonth: String
+    val lastResetMonth: String,
+    val resetDay: Int = 1
 ) {
     val remaining: Long get() = monthlyLimit - usedAmount
+
+    /** Remaining limit in 만원 units, rounded down so over-limit balances are never understated. */
+    val remainingManWon: Long get() = Math.floorDiv(remaining, 10_000L)
+
     val usagePercent: Int
         get() = if (monthlyLimit <= 0L) 0 else ((usedAmount * 100L) / monthlyLimit).toInt().coerceAtLeast(0)
 }
@@ -30,8 +36,10 @@ object CardLimitStore {
     private const val KEY_ALERT_PCT = "alert_percent"
     private const val KEY_LAST_UPDATED = "last_updated"
     private const val KEY_LAST_RESET_MONTH = "last_reset_month"
+    private const val KEY_RESET_DAY = "reset_day"
     private const val KEY_LOGS = "sms_logs"
     private const val MAX_LOGS = 10
+    const val DEFAULT_RESET_DAY = 1
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -43,12 +51,30 @@ object CardLimitStore {
         SimpleDateFormat("MM/dd HH:mm", Locale.KOREA).format(Date())
 
     /**
-     * Checks if the calendar month rolled over since the last reset.
+     * Cycle key ("yyyy-MM") of the monthly usage period that [now] belongs to, given a
+     * monthly reset day (1~31).
+     *
+     * - With resetDay = 15: 2026-03-14 belongs to the "2026-02" cycle, 2026-03-15 starts "2026-03".
+     * - Days past the end of a month (e.g. 31 in February) fall back to that month's last day.
+     */
+    fun currentCycleKey(resetDay: Int, now: Calendar = Calendar.getInstance()): String {
+        val cal = now.clone() as Calendar
+        val effectiveDay = resetDay.coerceIn(1, cal.getActualMaximum(Calendar.DAY_OF_MONTH))
+        if (cal.get(Calendar.DAY_OF_MONTH) < effectiveDay) {
+            cal.set(Calendar.DAY_OF_MONTH, 1)
+            cal.add(Calendar.MONTH, -1)
+        }
+        return SimpleDateFormat("yyyy-MM", Locale.KOREA).format(cal.time)
+    }
+
+    /**
+     * Checks if the configured monthly reset day passed since the last reset.
      * Guarantees monthly reset even if the device was off or Doze delayed alarms.
      */
     fun ensureMonthRolledOver(context: Context): Boolean {
         val p = prefs(context)
-        val cur = currentMonthKey()
+        val resetDay = p.getInt(KEY_RESET_DAY, DEFAULT_RESET_DAY).coerceIn(1, 31)
+        val cur = currentCycleKey(resetDay)
         val last = p.getString(KEY_LAST_RESET_MONTH, "") ?: ""
         if (last.isEmpty()) {
             p.edit().putString(KEY_LAST_RESET_MONTH, cur).apply()
@@ -60,7 +86,7 @@ object CardLimitStore {
                 .putString(KEY_LAST_RESET_MONTH, cur)
                 .putString(KEY_LAST_UPDATED, "${nowShort()} 자동초기화")
                 .apply()
-            appendLog(context, "[월초 자동 초기화] ${last} -> $cur 사용누계 0원")
+            appendLog(context, "[월간 자동 초기화] ${last} -> $cur (매월 ${resetDay}일 기준) 사용누계 0원")
             return true
         }
         return false
@@ -69,6 +95,7 @@ object CardLimitStore {
     fun load(context: Context): CardConfig {
         ensureMonthRolledOver(context)
         val p = prefs(context)
+        val resetDay = p.getInt(KEY_RESET_DAY, DEFAULT_RESET_DAY).coerceIn(1, 31)
         return CardConfig(
             cardName = p.getString(KEY_CARD_NAME, "법인카드") ?: "법인카드",
             keywords = p.getString(KEY_KEYWORDS, "하나,삼성") ?: "하나,삼성",
@@ -76,7 +103,8 @@ object CardLimitStore {
             usedAmount = p.getLong(KEY_USED, 0L),
             alertPercent = p.getInt(KEY_ALERT_PCT, 80).coerceIn(10, 100),
             lastUpdated = p.getString(KEY_LAST_UPDATED, "업데이트 전") ?: "업데이트 전",
-            lastResetMonth = p.getString(KEY_LAST_RESET_MONTH, currentMonthKey()) ?: currentMonthKey()
+            lastResetMonth = p.getString(KEY_LAST_RESET_MONTH, currentCycleKey(resetDay)) ?: currentCycleKey(resetDay),
+            resetDay = resetDay
         )
     }
 
@@ -86,16 +114,19 @@ object CardLimitStore {
         keywords: String,
         monthlyLimit: Long,
         usedAmount: Long,
-        alertPercent: Int
+        alertPercent: Int,
+        resetDay: Int
     ) {
+        val clampedResetDay = resetDay.coerceIn(1, 31)
         prefs(context).edit()
             .putString(KEY_CARD_NAME, cardName.ifBlank { "법인카드" })
             .putString(KEY_KEYWORDS, keywords.trim())
             .putLong(KEY_LIMIT, monthlyLimit.coerceAtLeast(0L))
             .putLong(KEY_USED, usedAmount.coerceAtLeast(0L))
             .putInt(KEY_ALERT_PCT, alertPercent.coerceIn(10, 100))
+            .putInt(KEY_RESET_DAY, clampedResetDay)
             .putString(KEY_LAST_UPDATED, nowShort())
-            .putString(KEY_LAST_RESET_MONTH, currentMonthKey())
+            .putString(KEY_LAST_RESET_MONTH, currentCycleKey(clampedResetDay))
             .apply()
     }
 
@@ -141,10 +172,12 @@ object CardLimitStore {
     }
 
     fun resetUsed(context: Context) {
-        prefs(context).edit()
+        val p = prefs(context)
+        val resetDay = p.getInt(KEY_RESET_DAY, DEFAULT_RESET_DAY).coerceIn(1, 31)
+        p.edit()
             .putLong(KEY_USED, 0L)
             .putString(KEY_LAST_UPDATED, "${nowShort()} 초기화")
-            .putString(KEY_LAST_RESET_MONTH, currentMonthKey())
+            .putString(KEY_LAST_RESET_MONTH, currentCycleKey(resetDay))
             .apply()
         appendLog(context, "${nowShort()} · 수동 초기화 (0원)")
     }
