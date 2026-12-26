@@ -67,7 +67,6 @@
                 android:autoSizeMinTextSize="28sp"
                 android:autoSizeStepGranularity="2sp"
                 android:autoSizeTextType="uniform"
-                android:gravity="center_horizontal"
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.03"
                 android:maxLines="1"

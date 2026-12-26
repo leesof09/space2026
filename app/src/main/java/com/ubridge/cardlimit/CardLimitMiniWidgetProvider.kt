@@ -8,8 +8,10 @@ import android.graphics.Color
 import android.widget.RemoteViews
 
 /**
- * 1x1 widget that shows ONLY the remaining limit: the 만원-floor number with a small "만원" unit.
- * No card name, status badge, progress bar, summary or timestamp.
+ * 1x1 widget: the card name small at the top, the 만원-floor remaining amount in the middle
+ * (autoSize, up to the same 60sp cap as the 2x2 widget) and the grey "만원" unit underneath
+ * (always [CardLimitWidgetFormat.COLOR_UNIT], even when the number turns red). No status badge,
+ * progress bar, summary or timestamp.
  */
 class CardLimitMiniWidgetProvider : AppWidgetProvider() {
 
@@ -43,10 +45,17 @@ class CardLimitMiniWidgetProvider : AppWidgetProvider() {
             val manWon = cfg.remainingManWon
             val views = RemoteViews(context.packageName, R.layout.widget_card_limit_1x1)
 
+            views.setTextViewText(R.id.tvMiniCardName, cfg.cardName)
             views.setTextViewText(R.id.tvMiniRemainingNum, manWon.toString())
             views.setTextColor(
                 R.id.tvMiniRemainingNum,
-                Color.parseColor(if (manWon < 0L) "#FF6B63" else "#FFFFFF")
+                Color.parseColor(CardLimitWidgetFormat.remainingAmountColor(manWon))
+            )
+            views.setTextViewText(R.id.tvMiniUnit, CardLimitWidgetFormat.UNIT_MAN_WON)
+            // The 만원 unit stays the same grey as the 2x2 and 2x1 widgets, even over limit.
+            views.setTextColor(
+                R.id.tvMiniUnit,
+                Color.parseColor(CardLimitWidgetFormat.COLOR_UNIT)
             )
             views.setOnClickPendingIntent(
                 R.id.widgetRoot,
