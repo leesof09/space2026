@@ -23,7 +23,7 @@ class CardLimitWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        /** Refreshes both the 2x2 widget and the 1x1 mini widget. */
+        /** Refreshes the 2x2 widget, the 1x1 mini widget and the 2x1 wide widget. */
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
@@ -33,6 +33,7 @@ class CardLimitWidgetProvider : AppWidgetProvider() {
                 updateWidget(context, manager, id)
             }
             CardLimitMiniWidgetProvider.updateAllWidgets(context)
+            CardLimitWideWidgetProvider.updateAllWidgets(context)
         }
 
         internal fun openAppPendingIntent(context: Context): PendingIntent {
