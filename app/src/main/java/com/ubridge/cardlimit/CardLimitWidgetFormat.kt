@@ -5,14 +5,53 @@ package com.ubridge.cardlimit
  * tests can check them directly.
  */
 object CardLimitWidgetFormat {
-    const val LABEL_REMAINING = "잔여한도"
+    const val LABEL_REMAINING = "남은 한도"
     const val LABEL_NOT_SET = "미설정"
     const val UNIT_MAN_WON = "만원"
 
-    /** Amount colours on the dark 2x1 card (same dark tone as the 2x2/1x1 widgets). */
+    /** Text colours on the dark widget cards (2x2, 2x1 and 1x1 share the same dark tone). */
     const val COLOR_TEXT_PRIMARY = "#FFFFFF"
     const val COLOR_TEXT_MUTED = "#9AA0A8"
     const val COLOR_TEXT_OVER = "#FF6B63"
+
+    /** Status badge colours (top-right of the 2x2 and 2x1 widgets). */
+    const val COLOR_STATUS_OK = "#3DD6A0"
+    const val COLOR_STATUS_WARN = "#F5B041"
+    const val COLOR_STATUS_DANGER = "#FF6B63"
+    const val COLOR_STATUS_UNSET = COLOR_TEXT_MUTED
+
+    /**
+     * The "만원" unit on both the 2x2 and 2x1 widgets is always this grey, even when the
+     * number itself is red (over limit) or muted (not set).
+     */
+    const val COLOR_UNIT = COLOR_TEXT_MUTED
+
+    /** Status badge (text + colour) shared by the 2x2 and 2x1 widgets. */
+    data class StatusDisplay(val text: String, val color: String)
+
+    /**
+     * Status decision shown at the top-right of both the 2x2 and 2x1 widgets:
+     * - No monthly limit saved ([CardConfig.monthlyLimit] <= 0): "미설정" grey.
+     * - Remaining below zero: "초과" red.
+     * - Usage at or above max(90, [CardConfig.alertPercent]): "임박" red.
+     * - Usage at or above [CardConfig.alertPercent]: "주의" amber.
+     * - Otherwise: "여유" green.
+     */
+    fun formatStatus(cfg: CardConfig): StatusDisplay {
+        val rem = cfg.remaining
+        val pct = cfg.usagePercent
+        return when {
+            cfg.monthlyLimit <= 0L -> StatusDisplay(LABEL_NOT_SET, COLOR_STATUS_UNSET)
+            rem < 0L -> StatusDisplay("초과", COLOR_STATUS_DANGER)
+            pct >= maxOf(90, cfg.alertPercent) -> StatusDisplay("임박", COLOR_STATUS_DANGER)
+            pct >= cfg.alertPercent -> StatusDisplay("주의", COLOR_STATUS_WARN)
+            else -> StatusDisplay("여유", COLOR_STATUS_OK)
+        }
+    }
+
+    /** Colour of the 2x2 big number: red when over limit, white otherwise. */
+    fun remainingAmountColor(manWon: Long): String =
+        if (manWon < 0L) COLOR_TEXT_OVER else COLOR_TEXT_PRIMARY
 
     /** What the 2x1 wide widget shows in its big number slot. */
     data class WideAmountDisplay(
@@ -42,7 +81,7 @@ object CardLimitWidgetFormat {
         )
     }
 
-    /** Colour of the big amount (and its unit) on the dark 2x1 card. */
+    /** Colour of the big amount number on the dark 2x1 card. The 만원 unit stays [COLOR_UNIT]. */
     fun wideAmountColor(display: WideAmountDisplay): String = when {
         display.notSet -> COLOR_TEXT_MUTED
         display.overLimit -> COLOR_TEXT_OVER

@@ -44,8 +44,8 @@ android {
         applicationId = "com.ubridge.cardlimit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "1.3.5"
+        versionCode = 10
+        versionName = "1.3.6"
     }
 
     signingConfigs {

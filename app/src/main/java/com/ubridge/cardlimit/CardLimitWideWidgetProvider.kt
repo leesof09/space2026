@@ -9,9 +9,10 @@ import android.view.View
 import android.widget.RemoteViews
 
 /**
- * 2x1 wide (horizontal) widget on a dark rounded card, matching the 2x2 and 1x1 widgets:
- * the card name top-left, a small "잔여한도" label top-right, and the big white 만원 amount
- * bottom-right. Tapping the card opens the app, same as the 2x2 widget.
+ * 2x1 wide (horizontal) widget on a dark rounded card, laid out like the 2x2 widget:
+ * the card name top-left, the status badge top-right (same shared status logic/colours as the
+ * 2x2 widget), the "남은 한도" label right under the card name, and a big centred white 만원
+ * amount with the grey 만원 unit on the right. Tapping the card opens the app, same as the 2x2.
  */
 class CardLimitWideWidgetProvider : AppWidgetProvider() {
 
@@ -26,8 +27,6 @@ class CardLimitWideWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val LABEL_REMAINING = CardLimitWidgetFormat.LABEL_REMAINING
-
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
@@ -47,7 +46,12 @@ class CardLimitWideWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_card_limit_2x1)
 
             views.setTextViewText(R.id.tvWideCardName, cfg.cardName)
-            views.setTextViewText(R.id.tvWideLabel, LABEL_REMAINING)
+            views.setTextViewText(R.id.tvWideLabel, CardLimitWidgetFormat.LABEL_REMAINING)
+
+            // Same status decision and colours as the 2x2 widget.
+            val status = CardLimitWidgetFormat.formatStatus(cfg)
+            views.setTextViewText(R.id.tvWideStatus, status.text)
+            views.setTextColor(R.id.tvWideStatus, Color.parseColor(status.color))
 
             val display = CardLimitWidgetFormat.formatWideRemaining(cfg)
             val amountColor = Color.parseColor(CardLimitWidgetFormat.wideAmountColor(display))
@@ -56,7 +60,11 @@ class CardLimitWideWidgetProvider : AppWidgetProvider() {
             if (display.showUnit) {
                 views.setViewVisibility(R.id.tvWideUnit, View.VISIBLE)
                 views.setTextViewText(R.id.tvWideUnit, CardLimitWidgetFormat.UNIT_MAN_WON)
-                views.setTextColor(R.id.tvWideUnit, amountColor)
+                // The 만원 unit stays the shared grey even when the number is red.
+                views.setTextColor(
+                    R.id.tvWideUnit,
+                    Color.parseColor(CardLimitWidgetFormat.COLOR_UNIT)
+                )
             } else {
                 views.setViewVisibility(R.id.tvWideUnit, View.GONE)
             }
