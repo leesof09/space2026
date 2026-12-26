@@ -9,12 +9,13 @@ import android.view.View
 import android.widget.RemoteViews
 
 /**
- * 2x1 wide (horizontal) widget on a dark rounded card, laid out as two columns:
- * the left column stacks the card name (13sp bold), the "남은 한도" label and the status text
- * (same shared status logic/colours as the 2x2 widget); the right column (weight 1, baseline
- * aligned) holds the big 만원 amount, autoSized up to 60sp like the 2x2 and 1x1 widgets so it
- * uses the full height of the cell, with the grey 만원 unit on its right. Tapping the card opens
- * the app, same as the 2x2.
+ * 2x1 wide (horizontal) widget on a dark rounded card (v1.3.8 mockup):
+ * top-left stacks the card name (12.5sp bold) and the "남은 한도" label (10.5sp); the top-right
+ * holds the status badge (10.5sp bold, same shared status logic/colours as the 2x2 widget) and
+ * is shown only for warning states (주의/임박/초과) — 여유 and 미설정 leave it hidden (GONE).
+ * Bottom-right: the big 만원 amount (autoSize 24~50sp) with the small grey 12sp 만원 unit on the
+ * same bottom baseline, in its own right-hand column so the number can never overlap the label.
+ * Tapping the card opens the app, same as the 2x2.
  */
 class CardLimitWideWidgetProvider : AppWidgetProvider() {
 
@@ -50,10 +51,16 @@ class CardLimitWideWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tvWideCardName, cfg.cardName)
             views.setTextViewText(R.id.tvWideLabel, CardLimitWidgetFormat.LABEL_REMAINING)
 
-            // Same status decision and colours as the 2x2 widget.
+            // Same status decision and colours as the 2x2 widget, but the 2x1 badge is shown
+            // only for warning states (주의/임박/초과); 여유 and 미설정 hide it (v1.3.8).
             val status = CardLimitWidgetFormat.formatStatus(cfg)
-            views.setTextViewText(R.id.tvWideStatus, status.text)
-            views.setTextColor(R.id.tvWideStatus, Color.parseColor(status.color))
+            if (CardLimitWidgetFormat.shouldShowWideStatus(status)) {
+                views.setViewVisibility(R.id.tvWideStatus, View.VISIBLE)
+                views.setTextViewText(R.id.tvWideStatus, status.text)
+                views.setTextColor(R.id.tvWideStatus, Color.parseColor(status.color))
+            } else {
+                views.setViewVisibility(R.id.tvWideStatus, View.GONE)
+            }
 
             val display = CardLimitWidgetFormat.formatWideRemaining(cfg)
             val amountColor = Color.parseColor(CardLimitWidgetFormat.wideAmountColor(display))

@@ -1,27 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2x1 wide widget: dark rounded card (#181C23, same as the 2x2/1x1 widgets), re-laid out as two
-     columns so the wide space is used instead of stacking three cramped rows.
-     Left column (vertically centred): card name (13sp bold), "남은 한도" label, status text
-     (여유/주의/임박/초과/미설정 — the same shared status logic and colours as the 2x2 widget).
-     Right column (weight 1, baseline aligned): the big remaining amount (autoSize up to 60sp,
-     the same cap as the 2x2 and 1x1 widgets, using the full height of the cell) with the grey
-     만원 unit on its right. Tapping the card opens the app. -->
+<!-- 2x1 wide widget, v1.3.8 mockup (180x82dp card, #181C23, 20dp corners):
+     outer padding 18dp left/right and 12dp top/bottom.
+     Top-left: card name (12.5sp bold, #CCFFFFFF, 1 line, ellipsis) with the "남은 한도"
+     label (10.5sp, #99FFFFFF) right underneath.
+     Top-right: status badge (10.5sp bold, shared formatStatus() colour). Hidden (GONE)
+     for the normal 여유 state and for 미설정, shown only for 주의/임박/초과.
+     Bottom-right (horizontal LinearLayout, gravity end|bottom, baselineAligned): the big
+     remaining amount (autoSize 24~50sp, bold, white / red over limit / grey not set) and
+     the small grey 12sp 만원 unit on the same bottom baseline (marginStart 4dp, hidden
+     when not set). The amount lives in its own right-hand column next to the top-left
+     name/label group, so 3- and 4-digit numbers shrink automatically and can never
+     overlap the label. Tapping the card opens the app. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
-    android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="10dp">
+    android:paddingStart="18dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
         android:orientation="vertical">
 
         <TextView
@@ -31,72 +34,78 @@
             android:ellipsize="end"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:maxWidth="68dp"
+            android:maxWidth="56dp"
             android:text="하나카드"
             android:textColor="#CCFFFFFF"
-            android:textSize="13sp"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvWideLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="남은 한도"
             android:textColor="#99FFFFFF"
-            android:textSize="11sp" />
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
 
         <TextView
             android:id="@+id/tvWideStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_gravity="top|end"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="여유"
-            android:textColor="#3DD6A0"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            android:text="임박"
+            android:textColor="#FF6B63"
+            android:textSize="10.5sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
-    <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="4dp"
-        android:layout_weight="1"
-        android:baselineAligned="true"
-        android:gravity="end|center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/tvWideRemainingNum"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:autoSizeMaxTextSize="60sp"
-            android:autoSizeMinTextSize="24sp"
-            android:autoSizeStepGranularity="1sp"
-            android:autoSizeTextType="uniform"
-            android:gravity="end"
-            android:includeFontPadding="false"
-            android:letterSpacing="-0.03"
-            android:maxLines="1"
-            android:text="200"
-            android:textColor="#FFFFFF"
-            android:textSize="60sp"
-            android:textStyle="bold" />
+            android:layout_gravity="bottom|end"
+            android:baselineAligned="true"
+            android:gravity="end|bottom"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tvWideUnit"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="3dp"
-            android:includeFontPadding="false"
-            android:text="만원"
-            android:textColor="#9AA0A8"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/tvWideRemainingNum"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="50sp"
+                android:autoSizeMinTextSize="24sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="end"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="200"
+                android:textColor="#FFFFFF"
+                android:textSize="50sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWideUnit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:includeFontPadding="false"
+                android:text="만원"
+                android:textColor="#9AA0A8"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>
