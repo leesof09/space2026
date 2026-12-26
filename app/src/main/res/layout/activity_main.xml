@@ -19,6 +19,14 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/single_card_summary"
+            android:textColor="#6B7078"
+            android:textSize="12sp" />
+
         <!-- Preview card -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -173,7 +181,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="문자 필터 키워드 (쉼표로 구분)"
+                android:text="대상 카드 키워드 (쉼표로 구분)"
                 android:textColor="#6B7078"
                 android:textSize="12sp" />
 
@@ -182,7 +190,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
                 android:backgroundTint="#9AA0A8"
-                android:hint="예: 하나"
+                android:hint="예: 하나0000 (카드 뒷자리 4자리)"
                 android:inputType="text"
                 android:textColor="#111214"
                 android:textColorHint="#9AA0A8"
@@ -192,7 +200,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="기본 키워드 &quot;하나&quot;로 하나카드 기업카드 2장의 승인·취소 문자를 모두 합산해 한도 하나로 관리해요."
+                android:text="@string/keyword_help"
                 android:textColor="#9AA0A8"
                 android:textSize="11sp" />
 
@@ -219,7 +227,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="기본값 1800-1111(하나카드). 이 발신번호로 온 문자·RCS만 반영해요. 비워 두면 발신번호 제한 없이 키워드로만 걸러요."
+                android:text="@string/allowed_sender_help"
                 android:textColor="#9AA0A8"
                 android:textSize="11sp" />
 
@@ -241,6 +249,14 @@
                 android:textColor="#111214"
                 android:textColorHint="#9AA0A8"
                 android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/monthly_limit_help"
+                android:textColor="#9AA0A8"
+                android:textSize="11sp" />
 
             <TextView
                 android:layout_width="wrap_content"

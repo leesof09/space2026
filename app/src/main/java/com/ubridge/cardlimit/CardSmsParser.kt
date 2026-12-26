@@ -48,6 +48,9 @@ object CardSmsParser {
     /** How many leading (whitespace-stripped) characters count as the "head" of a message. */
     private const val OTHER_ISSUER_HEAD_CHARS = 12
 
+    /** Card number suffix length used to identify one card (e.g. "0000"). */
+    private const val CARD_SUFFIX_LENGTH = 4
+
     /** Keyword used when the configured keyword list is blank, so an empty list never passes. */
     private val DEFAULT_KEYWORDS = listOf(CardLimitStore.DEFAULT_KEYWORDS)
 
@@ -62,10 +65,62 @@ object CardSmsParser {
         return parsed.ifEmpty { DEFAULT_KEYWORDS }
     }
 
+    /** True when [keyword] is exactly a 4-digit card suffix such as "0000". (v1.3.10) */
+    fun isCardSuffixOnlyKeyword(keyword: String): Boolean {
+        val kw = keyword.replace(WHITESPACE_REGEX, "")
+        return kw.length == CARD_SUFFIX_LENGTH && kw.all { it.isDigit() }
+    }
+
+    /**
+     * True when [token] appears in [text] as its own number: not touching another digit and not
+     * directly followed by "원", so a price or a date can never be mistaken for a card suffix.
+     */
+    private fun containsStandaloneCardDigits(text: String, token: String): Boolean {
+        var from = 0
+        while (true) {
+            val idx = text.indexOf(token, from)
+            if (idx < 0) return false
+            val before = text.getOrNull(idx - 1)
+            val after = text.getOrNull(idx + token.length)
+            val beforeOk = before == null || !before.isDigit()
+            val afterOk = after == null || (!after.isDigit() && after != '원')
+            if (beforeOk && afterOk) return true
+            from = idx + 1
+        }
+    }
+
+    /**
+     * True when [text] matches one of the configured filter keywords (v1.3.10).
+     *
+     * The keyword picks the ONE card this widget tracks:
+     * - "하나0000" / "9999" / "하나카드" / "하나" — matched as a substring of the
+     *   whitespace-stripped text (spaces inside the keyword are ignored).
+     * - "0000" alone (the card's last 4 digits) — must stand as its own number in the text, so a
+     *   price ("10000원") or a date/time containing the same digits never selects the card.
+     *
+     * Multiple comma-separated keywords are OR-ed; a blank list falls back to "하나".
+     */
+    fun matchesFilterKeyword(text: String, keywordsCsv: String): Boolean {
+        val normalized = text.replace(WHITESPACE_REGEX, "")
+        return resolveKeywordList(keywordsCsv).any { raw ->
+            val kw = raw.replace(WHITESPACE_REGEX, "")
+            if (kw.isEmpty()) return@any false
+            if (isCardSuffixOnlyKeyword(kw)) {
+                containsStandaloneCardDigits(normalized, kw)
+            } else {
+                normalized.contains(kw, ignoreCase = true)
+            }
+        }
+    }
+
     /**
      * True when [senderLabel] is the official Hana Card RCS sender shown by messaging apps
-     * (e.g. "하나카드"): a configured issuer keyword is present, it names the card issuer and no
-     * other card issuer is mentioned. (v1.3.9)
+     * (e.g. "하나카드"): it names the card issuer and no other card issuer is mentioned. (v1.3.9)
+     *
+     * v1.3.10: when the filter keyword identifies a card by digits ("0000", "하나0000", "9999"),
+     * the keyword is checked in the message body by [parse], not in the sender label — the
+     * official "하나카드" RCS sender still passes this sender gate. A text-only keyword such as
+     * "신한" is still rejected here.
      *
      * Messaging notifications whose sender is a phone number are checked against the allowed
      * sender list instead (see [CardLimitStore.isAllowedSender]).
@@ -76,10 +131,16 @@ object CardSmsParser {
         val normalized = label.replace(WHITESPACE_REGEX, "")
         if (CHAT_NOISE_REGEX.containsMatchIn(normalized)) return false
         if (OTHER_ISSUER_REGEX.containsMatchIn(normalized)) return false
-        val keywords = resolveKeywordList(keywordsCsv)
-        if (keywords.none { normalized.contains(it, ignoreCase = true) }) return false
-        return normalized.contains("하나") &&
+        val isHanaCardLabel = normalized.contains("하나") &&
             (normalized.contains("카드") || normalized.contains("원큐페이"))
+        if (!isHanaCardLabel) return false
+        val keywords = resolveKeywordList(keywordsCsv)
+        val labelMatchesKeyword = keywords.any { kw ->
+            val cleaned = kw.replace(WHITESPACE_REGEX, "")
+            cleaned.isNotEmpty() && normalized.contains(cleaned, ignoreCase = true)
+        }
+        val hasCardDigitKeyword = keywords.any { kw -> kw.any { it.isDigit() } }
+        return labelMatchesKeyword || hasCardDigitKeyword
     }
 
     /**
@@ -96,13 +157,13 @@ object CardSmsParser {
         val text = body.trim()
         if (text.isEmpty() || !text.contains("원")) return null
 
-        val keywords = resolveKeywordList(keywordsCsv)
         val normalized = text.replace(WHITESPACE_REGEX, "")
 
         // v1.3.9: an issuer keyword (default "하나") is required — there is no "any card verb"
         // fallback any more, so chat / other issuers' messages can no longer slip through.
-        val matchesKeyword = keywords.any { kw -> normalized.contains(kw.replace(" ", ""), ignoreCase = true) }
-        if (!matchesKeyword) return null
+        // v1.3.10: the keyword selects ONE card — e.g. "하나0000" or "0000" only matches messages
+        // carrying that card number, and another card's alert ("하나9999") is ignored.
+        if (!matchesFilterKeyword(text, keywordsCsv)) return null
 
         // v1.3.9 (second layer): reject chat / release / assistant text and other card issuers.
         if (CHAT_NOISE_REGEX.containsMatchIn(text)) return null

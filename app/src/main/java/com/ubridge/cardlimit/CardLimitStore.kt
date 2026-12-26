@@ -48,6 +48,11 @@ object CardLimitStore {
     private const val MAX_LOGS = 10
     const val DEFAULT_RESET_DAY = 1
     const val DEFAULT_CARD_NAME = "하나카드"
+
+    /**
+     * Default filter keyword. It matches any Hana Card message; put the card's last 4 digits
+     * (e.g. "하나0000" or "0000") to count just that one card. (v1.3.10)
+     */
     const val DEFAULT_KEYWORDS = "하나"
 
     /** Hana Card's official card-notice SMS sender number (기본 허용 발신번호). (v1.3.9) */

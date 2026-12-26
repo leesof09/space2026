@@ -92,7 +92,11 @@ class MainActivity : AppCompatActivity() {
             val sample = etTestSms.text.toString()
             val parsed = CardSmsParser.parse(sample, etKeywords.text.toString())
             if (parsed == null) {
-                Toast.makeText(this, "카드 문자로 인식하지 못했어요. 키워드·금액(원)을 확인해 주세요.", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    "이 문자는 설정한 키워드(대상 카드)와 맞지 않거나 카드 문자 형식·금액(원)을 인식하지 못했어요.",
+                    Toast.LENGTH_LONG
+                ).show()
                 return@setOnClickListener
             }
             val newUsed = CardLimitStore.applyParsedSms(this, parsed)

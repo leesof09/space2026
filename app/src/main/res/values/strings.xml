@@ -4,4 +4,8 @@
     <string name="widget_1x1_name">카드 남은 한도 (1x1)</string>
     <string name="widget_2x1_name">카드 남은 한도 (2x1)</string>
     <string name="notification_listener_label">카드 알림 읽기 (문자·RCS 알림만)</string>
+    <string name="single_card_summary">설정한 키워드에 맞는 카드 1장의 이번 달 남은 한도를 보여 줘요.</string>
+    <string name="keyword_help">설정한 키워드에 맞는 카드 1장만 집계해요. 카드 뒷자리 4자리(예: 하나0000 또는 0000)를 넣으면 그 카드의 승인·취소 문자만 반영하고 다른 번호의 카드는 무시해요. 기본값 &quot;하나&quot;는 하나카드 문자를 모두 반영해요.</string>
+    <string name="allowed_sender_help">기본값 1800-1111(하나카드). 이 발신번호로 온 문자·RCS 중 위 키워드에 맞는 카드 1장의 문자만 반영해요. 비워 두면 발신번호 제한 없이 키워드로만 걸러요.</string>
+    <string name="monthly_limit_help">위 키워드로 고른 카드 1장에 적용할 이번 달 한도예요.</string>
 </resources>
