@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 2x2 widget (v1.3.9): 카드 이름 바로 아래(1dp 간격)에 "남은 한도" 라벨이 붙도록 수정 —
+     v1.3.8까지 라벨과 금액을 세로 가운데 정렬(weight 1) 컨테이너에 넣어 카드 이름과 라벨 사이에
+     빈 한 줄이 생기던 구조를 없앴다. 2x1 위젯처럼 카드 이름 → 남은 한도 → 큰 숫자 순으로 바로 붙는다.
+     나머지는 그대로: 숫자 왼쪽 정렬·60sp 기준 자동 크기, 회색 만원 단위, 우상단 상태 배지(여유 포함 항상 표시),
+     사용 게이지, 사용액/한도 요약, 최종 갱신 시각. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetRoot"
     android:layout_width="match_parent"
@@ -35,57 +40,52 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/tvWidgetLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:includeFontPadding="false"
+        android:text="남은 한도"
+        android:textColor="#99FFFFFF"
+        android:textSize="11sp" />
+
     <LinearLayout
+        android:id="@+id/remainingRow"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:baselineAligned="true"
+        android:gravity="bottom|start"
+        android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/tvWidgetLabel"
+            android:id="@+id/tvWidgetRemainingNum"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="60sp"
+            android:autoSizeMinTextSize="28sp"
+            android:autoSizeStepGranularity="2sp"
+            android:autoSizeTextType="uniform"
+            android:includeFontPadding="false"
+            android:letterSpacing="-0.03"
+            android:maxLines="1"
+            android:text="200"
+            android:textColor="#FFFFFF"
+            android:textSize="60sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvWidgetUnit"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="남은 한도"
-            android:textColor="#99FFFFFF"
-            android:textSize="11sp" />
-
-        <LinearLayout
-            android:id="@+id/remainingRow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:baselineAligned="true"
-            android:gravity="bottom|start"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/tvWidgetRemainingNum"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:autoSizeMaxTextSize="60sp"
-                android:autoSizeMinTextSize="28sp"
-                android:autoSizeStepGranularity="2sp"
-                android:autoSizeTextType="uniform"
-                android:includeFontPadding="false"
-                android:letterSpacing="-0.03"
-                android:maxLines="1"
-                android:text="200"
-                android:textColor="#FFFFFF"
-                android:textSize="60sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvWidgetUnit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:includeFontPadding="false"
-                android:text="만원"
-                android:textColor="#9AA0A8"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:layout_marginStart="4dp"
+            android:includeFontPadding="false"
+            android:text="만원"
+            android:textColor="#9AA0A8"
+            android:textSize="20sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <ProgressBar

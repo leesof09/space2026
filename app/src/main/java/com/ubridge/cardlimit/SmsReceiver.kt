@@ -11,8 +11,14 @@ class SmsReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
         if (messages.isEmpty()) return
 
-        val fullBody = messages.joinToString(separator = "") { it.messageBody ?: "" }
         val config = CardLimitStore.load(context)
+
+        // v1.3.9: only parse SMS whose originating address is one of the allowed sender numbers
+        // (default 1800-1111 하나카드). Other senders (삼성카드 1588-8700, contacts, ...) are dropped.
+        val sender = messages.firstOrNull()?.originatingAddress
+        if (!CardLimitStore.isAllowedSender(sender, config.allowedSenders)) return
+
+        val fullBody = messages.joinToString(separator = "") { it.messageBody ?: "" }
         val parsed = CardSmsParser.parse(fullBody, config.keywords) ?: return
 
         CardLimitStore.applyParsedSms(context, parsed) ?: return

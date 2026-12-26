@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvPreviewSub: TextView
     private lateinit var etCardName: EditText
     private lateinit var etKeywords: EditText
+    private lateinit var etAllowedSenders: EditText
     private lateinit var etMonthlyLimit: EditText
     private lateinit var etUsedAmount: EditText
     private lateinit var etResetDay: EditText
@@ -53,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         tvPreviewSub = findViewById(R.id.tvPreviewSub)
         etCardName = findViewById(R.id.etCardName)
         etKeywords = findViewById(R.id.etKeywords)
+        etAllowedSenders = findViewById(R.id.etAllowedSenders)
         etMonthlyLimit = findViewById(R.id.etMonthlyLimit)
         etUsedAmount = findViewById(R.id.etUsedAmount)
         etResetDay = findViewById(R.id.etResetDay)
@@ -127,9 +129,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         tvNotificationAccessStatus.text = if (isNotificationAccessGranted()) {
-            "알림 접근 권한: 허용됨 (RCS·채팅+·앱 알림 자동 반영)"
+            "알림 접근 권한: 허용됨 (문자·RCS 알림 자동 반영)"
         } else {
-            "알림 접근 권한: 꺼짐 (RCS/카드 앱 알림 받으려면 허용해 주세요)"
+            "알림 접근 권한: 꺼짐 (RCS·채팅+ 알림 받으려면 허용해 주세요)"
         }
     }
 
@@ -155,12 +157,13 @@ class MainActivity : AppCompatActivity() {
     private fun saveAndRefresh() {
         val cardName = etCardName.text.toString().trim()
         val keywords = etKeywords.text.toString().trim()
+        val allowedSenders = etAllowedSenders.text.toString().trim()
         val limit = parseLong(etMonthlyLimit.text.toString())
         val used = parseLong(etUsedAmount.text.toString())
         val resetDay = etResetDay.text.toString().trim().toIntOrNull()?.coerceIn(1, 31) ?: 1
         val alertPct = etAlertPercent.text.toString().toIntOrNull() ?: 80
 
-        CardLimitStore.saveSettings(this, cardName, keywords, limit, used, alertPct, resetDay)
+        CardLimitStore.saveSettings(this, cardName, keywords, limit, used, alertPct, resetDay, allowedSenders)
         CardLimitWidgetProvider.updateAllWidgets(this)
         render()
         Toast.makeText(this, "저장하고 위젯을 갱신했어요.", Toast.LENGTH_SHORT).show()
@@ -186,6 +189,7 @@ class MainActivity : AppCompatActivity() {
 
         etCardName.setText(cfg.cardName)
         etKeywords.setText(cfg.keywords)
+        etAllowedSenders.setText(cfg.allowedSenders)
         etMonthlyLimit.setText(cfg.monthlyLimit.toString())
         etUsedAmount.setText(cfg.usedAmount.toString())
         etResetDay.setText(cfg.resetDay.toString())

@@ -16,7 +16,8 @@ data class CardConfig(
     val alertPercent: Int,
     val lastUpdated: String,
     val lastResetMonth: String,
-    val resetDay: Int = 1
+    val resetDay: Int = 1,
+    val allowedSenders: String = CardLimitStore.DEFAULT_ALLOWED_SENDERS
 ) {
     val remaining: Long get() = monthlyLimit - usedAmount
 
@@ -40,6 +41,7 @@ object CardLimitStore {
     private const val KEY_LAST_UPDATED = "last_updated"
     private const val KEY_LAST_RESET_MONTH = "last_reset_month"
     private const val KEY_RESET_DAY = "reset_day"
+    private const val KEY_ALLOWED_SENDERS = "allowed_senders"
     private const val KEY_LOGS = "sms_logs"
     private const val KEY_RECENT_EVENTS = "recent_events"
     private const val KEY_LAST_AVAILABLE_MAP = "last_available_map"
@@ -47,6 +49,9 @@ object CardLimitStore {
     const val DEFAULT_RESET_DAY = 1
     const val DEFAULT_CARD_NAME = "하나카드"
     const val DEFAULT_KEYWORDS = "하나"
+
+    /** Hana Card's official card-notice SMS sender number (기본 허용 발신번호). (v1.3.9) */
+    const val DEFAULT_ALLOWED_SENDERS = "1800-1111"
 
     /** Key used for the last seen available amount when a message has no card suffix. */
     const val AVAILABLE_KEY_DEFAULT = "default"
@@ -58,6 +63,50 @@ object CardLimitStore {
 
     /** Keyword CSV to use: the saved value, or [DEFAULT_KEYWORDS] when nothing was saved yet. */
     fun resolveKeywords(raw: String?): String = raw ?: DEFAULT_KEYWORDS
+
+    /**
+     * Allowed sender CSV to use (v1.3.9): a missing key (fresh install or an existing install
+     * upgraded from v1.3.8 or earlier) falls back to [DEFAULT_ALLOWED_SENDERS] (1800-1111).
+     * An explicitly saved blank value stays blank, which means "keyword filter only".
+     */
+    fun resolveAllowedSenders(raw: String?): String = if (raw == null) DEFAULT_ALLOWED_SENDERS else raw.trim()
+
+    /**
+     * Normalises a phone number / sender label to digits only (v1.3.9): removes "-", spaces and
+     * brackets, and turns the +82 / 82 country code into a leading 0 so that
+     * "1800-1111" == "18001111" and "+82 10-1234-5678" == "01012345678".
+     */
+    fun normalizePhoneNumber(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        var digits = raw.filter { it.isDigit() }
+        if (digits.startsWith("82") && digits.length >= 10) {
+            digits = "0" + digits.substring(2)
+        }
+        return digits
+    }
+
+    /** Splits the allowed-sender CSV (comma / newline / semicolon) into normalised numbers. */
+    fun parseAllowedSenders(allowedSenders: String?): List<String> =
+        allowedSenders.orEmpty()
+            .split(',', '\n', ';')
+            .map { normalizePhoneNumber(it) }
+            .filter { it.isNotEmpty() }
+
+    /**
+     * True when [senderOrTitle] matches one of the configured allowed sender numbers (v1.3.9).
+     *
+     * - No numbers configured (blank) → true: fall back to the keyword filter only.
+     * - Otherwise the normalised sender digits must equal or contain one of the allowed numbers.
+     * - A sender with no digits (e.g. the RCS label "하나카드") does not match here; the
+     *   notification listener checks [CardSmsParser.isOfficialCardSender] for that case.
+     */
+    fun isAllowedSender(senderOrTitle: String?, allowedSenders: String?): Boolean {
+        val allowed = parseAllowedSenders(allowedSenders)
+        if (allowed.isEmpty()) return true
+        val normalized = normalizePhoneNumber(senderOrTitle)
+        if (normalized.isEmpty()) return false
+        return allowed.any { number -> normalized == number || normalized.contains(number) }
+    }
 
     /** The same card event arriving twice (SMS_RECEIVED + notification listener) within this window is counted once. */
     const val DEDUP_WINDOW_MS = 15_000L
@@ -132,7 +181,8 @@ object CardLimitStore {
             alertPercent = p.getInt(KEY_ALERT_PCT, 80).coerceIn(10, 100),
             lastUpdated = p.getString(KEY_LAST_UPDATED, "업데이트 전") ?: "업데이트 전",
             lastResetMonth = p.getString(KEY_LAST_RESET_MONTH, currentCycleKey(resetDay)) ?: currentCycleKey(resetDay),
-            resetDay = resetDay
+            resetDay = resetDay,
+            allowedSenders = resolveAllowedSenders(p.getString(KEY_ALLOWED_SENDERS, null))
         )
     }
 
@@ -143,12 +193,14 @@ object CardLimitStore {
         monthlyLimit: Long,
         usedAmount: Long,
         alertPercent: Int,
-        resetDay: Int
+        resetDay: Int,
+        allowedSenders: String = DEFAULT_ALLOWED_SENDERS
     ) {
         val clampedResetDay = resetDay.coerceIn(1, 31)
         prefs(context).edit()
             .putString(KEY_CARD_NAME, resolveCardName(cardName))
             .putString(KEY_KEYWORDS, keywords.trim())
+            .putString(KEY_ALLOWED_SENDERS, allowedSenders.trim())
             .putLong(KEY_LIMIT, monthlyLimit.coerceAtLeast(0L))
             .putLong(KEY_USED, usedAmount.coerceAtLeast(0L))
             .putInt(KEY_ALERT_PCT, alertPercent.coerceIn(10, 100))

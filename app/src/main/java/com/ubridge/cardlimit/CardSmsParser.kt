@@ -21,26 +21,95 @@ object CardSmsParser {
     private val CARD_KEY_REGEX = Regex("""(?:하나|카드)\s*([0-9]{4})""")
     private val WHITESPACE_REGEX = Regex("""\s+""")
 
+    /**
+     * Other card issuers whose alerts must never be counted as the target Hana Card (v1.3.9).
+     * A message naming one of these is dropped unless it is clearly a Hana Card message.
+     */
+    private val OTHER_ISSUER_REGEX = Regex(
+        """(삼성카드|신한카드|현대카드|KB국민카드|국민카드|롯데카드|우리카드|NH농협카드|농협카드|BC카드|비씨카드|씨티카드|카카오뱅크)"""
+    )
+
+    /**
+     * Chat / assistant / app-release text that can never be a card transaction alert (v1.3.9).
+     * For example a chat app notification saying "... 요청하신 UB 카드한도 v1.3.4 ... 승인 4,500원"
+     * used to be misread as a card approval.
+     */
+    private val CHAT_NOISE_REGEX = Regex(
+        """(피클|요청하신|고친\s*내용|버전|v\d+\.\d+|UB\s*카드한도)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** Leading "[Web발신]" / "[국제발신]" / "[ONE발신]" style tags before the sender name. */
+    private val LEADING_SENDER_TAG_REGEX = Regex(
+        """^\[(?:web\s*)?발신\]|^\[[^\]]{1,12}\]""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** How many leading (whitespace-stripped) characters count as the "head" of a message. */
+    private const val OTHER_ISSUER_HEAD_CHARS = 12
+
+    /** Keyword used when the configured keyword list is blank, so an empty list never passes. */
+    private val DEFAULT_KEYWORDS = listOf(CardLimitStore.DEFAULT_KEYWORDS)
+
     /** True when [text] carries a concrete won amount such as "29,000원". */
     fun hasWonAmount(text: String): Boolean = AMOUNT_REGEX.containsMatchIn(text)
+
+    /** Splits the keyword CSV and falls back to the default issuer keyword ("하나") when blank. (v1.3.9) */
+    fun resolveKeywordList(keywordsCsv: String): List<String> {
+        val parsed = keywordsCsv.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        return parsed.ifEmpty { DEFAULT_KEYWORDS }
+    }
+
+    /**
+     * True when [senderLabel] is the official Hana Card RCS sender shown by messaging apps
+     * (e.g. "하나카드"): a configured issuer keyword is present, it names the card issuer and no
+     * other card issuer is mentioned. (v1.3.9)
+     *
+     * Messaging notifications whose sender is a phone number are checked against the allowed
+     * sender list instead (see [CardLimitStore.isAllowedSender]).
+     */
+    fun isOfficialCardSender(senderLabel: String?, keywordsCsv: String): Boolean {
+        val label = senderLabel?.trim().orEmpty()
+        if (label.isEmpty()) return false
+        val normalized = label.replace(WHITESPACE_REGEX, "")
+        if (CHAT_NOISE_REGEX.containsMatchIn(normalized)) return false
+        if (OTHER_ISSUER_REGEX.containsMatchIn(normalized)) return false
+        val keywords = resolveKeywordList(keywordsCsv)
+        if (keywords.none { normalized.contains(it, ignoreCase = true) }) return false
+        return normalized.contains("하나") &&
+            (normalized.contains("카드") || normalized.contains("원큐페이"))
+    }
+
+    /**
+     * True when [text] starts with another card issuer's name after optional "[Web발신]" style
+     * tags (e.g. "[Web발신] 삼성카드 승인 ..."). (v1.3.9)
+     */
+    fun isOtherIssuerLeading(text: String): Boolean {
+        val normalized = text.replace(WHITESPACE_REGEX, "")
+        val head = normalized.replace(LEADING_SENDER_TAG_REGEX, "")
+        return OTHER_ISSUER_REGEX.containsMatchIn(head.take(OTHER_ISSUER_HEAD_CHARS))
+    }
 
     fun parse(body: String, keywordsCsv: String): ParsedSms? {
         val text = body.trim()
         if (text.isEmpty() || !text.contains("원")) return null
 
-        val keywords = keywordsCsv
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-
+        val keywords = resolveKeywordList(keywordsCsv)
         val normalized = text.replace(WHITESPACE_REGEX, "")
-        val matchesKeyword = if (keywords.isEmpty()) {
-            CARD_EVENT_REGEX.containsMatchIn(text)
-        } else {
-            keywords.any { kw -> normalized.contains(kw.replace(" ", ""), ignoreCase = true) }
-        }
 
+        // v1.3.9: an issuer keyword (default "하나") is required — there is no "any card verb"
+        // fallback any more, so chat / other issuers' messages can no longer slip through.
+        val matchesKeyword = keywords.any { kw -> normalized.contains(kw.replace(" ", ""), ignoreCase = true) }
         if (!matchesKeyword) return null
+
+        // v1.3.9 (second layer): reject chat / release / assistant text and other card issuers.
+        if (CHAT_NOISE_REGEX.containsMatchIn(text)) return null
+        if (OTHER_ISSUER_REGEX.containsMatchIn(normalized)) {
+            if (!normalized.contains("하나")) return null
+            if (isOtherIssuerLeading(text)) return null
+        }
 
         // Prefer explicit cumulative/available totals when the card issuer provides them
         // (e.g. "누적 450,000원", "가능액 9,990,000원").
@@ -68,6 +137,15 @@ object CardSmsParser {
         ) {
             return null
         }
+
+        // v1.3.9 (second layer): require the core card-alert structure —
+        // an issuer/card signal (하나0000 card number, "카드" issuer wording) plus a transaction
+        // signal (승인/취소/일시불/할부/결제/누적/가능액) — so plain chat lines never parse.
+        val hasIssuerOrCardSignal = CARD_KEY_REGEX.containsMatchIn(text) ||
+            normalized.contains("카드") || normalized.contains("원큐페이")
+        val hasTransactionSignal = CARD_EVENT_REGEX.containsMatchIn(text) ||
+            availableAmount != null || cumulativeAmount != null
+        if (!hasIssuerOrCardSignal || !hasTransactionSignal) return null
 
         // Extract transaction amount (ignore the cumulative/available segments so we grab the actual charge)
         val amountMatch = AMOUNT_REGEX.find(textWithoutBalances)

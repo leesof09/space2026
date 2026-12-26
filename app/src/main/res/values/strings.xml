@@ -3,5 +3,5 @@
     <string name="widget_name">카드 남은 한도 (2x2)</string>
     <string name="widget_1x1_name">카드 남은 한도 (1x1)</string>
     <string name="widget_2x1_name">카드 남은 한도 (2x1)</string>
-    <string name="notification_listener_label">카드 알림 읽기 (RCS·채팅+·앱 알림)</string>
+    <string name="notification_listener_label">카드 알림 읽기 (문자·RCS 알림만)</string>
 </resources>
