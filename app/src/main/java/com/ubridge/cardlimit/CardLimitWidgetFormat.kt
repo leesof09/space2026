@@ -9,10 +9,10 @@ object CardLimitWidgetFormat {
     const val LABEL_NOT_SET = "미설정"
     const val UNIT_MAN_WON = "만원"
 
-    /** Amount colours on the white 2x1 card. */
-    const val COLOR_TEXT_PRIMARY = "#111214"
-    const val COLOR_TEXT_MUTED = "#6B7078"
-    const val COLOR_TEXT_OVER = "#D32F2F"
+    /** Amount colours on the dark 2x1 card (same dark tone as the 2x2/1x1 widgets). */
+    const val COLOR_TEXT_PRIMARY = "#FFFFFF"
+    const val COLOR_TEXT_MUTED = "#9AA0A8"
+    const val COLOR_TEXT_OVER = "#FF6B63"
 
     /** What the 2x1 wide widget shows in its big number slot. */
     data class WideAmountDisplay(
@@ -42,7 +42,7 @@ object CardLimitWidgetFormat {
         )
     }
 
-    /** Colour of the big amount (and its unit) on the white 2x1 card. */
+    /** Colour of the big amount (and its unit) on the dark 2x1 card. */
     fun wideAmountColor(display: WideAmountDisplay): String = when {
         display.notSet -> COLOR_TEXT_MUTED
         display.overLimit -> COLOR_TEXT_OVER

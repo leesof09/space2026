@@ -1,21 +1,17 @@
 package com.ubridge.cardlimit
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Color
 import android.view.View
 import android.widget.RemoteViews
-import android.widget.Toast
 
 /**
- * 2x1 wide (horizontal) widget, laid out like the T-money traffic-card widget:
- * white rounded card with the card name top-left, a small "잔여한도" label top-right,
- * the big 만원 amount bottom-right, and a small refresh icon (↻) that refreshes right away.
- * Tapping the rest of the card opens the app, same as the 2x2 widget.
+ * 2x1 wide (horizontal) widget on a dark rounded card, matching the 2x2 and 1x1 widgets:
+ * the card name top-left, a small "잔여한도" label top-right, and the big white 만원 amount
+ * bottom-right. Tapping the card opens the app, same as the 2x2 widget.
  */
 class CardLimitWideWidgetProvider : AppWidgetProvider() {
 
@@ -29,19 +25,7 @@ class CardLimitWideWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    override fun onReceive(context: Context, intent: Intent?) {
-        super.onReceive(context, intent)
-        if (intent?.action == ACTION_REFRESH) {
-            CardLimitWidgetProvider.updateAllWidgets(context)
-            Toast.makeText(context, "위젯을 새로고침했어요.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     companion object {
-        /** Broadcast action sent by the widget's refresh icon (↻) to reload the widgets immediately. */
-        const val ACTION_REFRESH = "com.ubridge.cardlimit.action.REFRESH_WIDGETS"
-
-        private const val REQUEST_REFRESH = 2001
         private const val LABEL_REMAINING = CardLimitWidgetFormat.LABEL_REMAINING
 
         fun updateAllWidgets(context: Context) {
@@ -52,18 +36,6 @@ class CardLimitWideWidgetProvider : AppWidgetProvider() {
             for (id in ids) {
                 updateWidget(context, manager, id)
             }
-        }
-
-        private fun refreshPendingIntent(context: Context): PendingIntent {
-            val intent = Intent(context, CardLimitWideWidgetProvider::class.java).apply {
-                action = ACTION_REFRESH
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                REQUEST_REFRESH,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
         }
 
         private fun updateWidget(
@@ -93,7 +65,6 @@ class CardLimitWideWidgetProvider : AppWidgetProvider() {
                 R.id.widgetRoot,
                 CardLimitWidgetProvider.openAppPendingIntent(context)
             )
-            views.setOnClickPendingIntent(R.id.ivWideRefresh, refreshPendingIntent(context))
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
