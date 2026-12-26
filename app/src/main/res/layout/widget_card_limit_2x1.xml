@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 2x1 wide widget, v1.3.8 mockup (180x82dp card, #181C23, 20dp corners):
-     outer padding 18dp left/right and 12dp top/bottom.
+     outer padding 18dp left/right, 12dp top and 2dp bottom (v1.3.11).
+     The 40~50sp amount TextView still keeps a font descender band (~10dp) below the
+     baseline even with includeFontPadding=false, so paddingBottom is only 2dp to make
+     the visually empty space under the digits match the 12dp top gap.
      Top-left: card name (12.5sp bold, #CCFFFFFF, 1 line, ellipsis) with the "남은 한도"
      label (10.5sp, #99FFFFFF) right underneath.
      Top-right: status badge (10.5sp bold, shared formatStatus() colour). Hidden (GONE)
@@ -20,7 +23,7 @@
     android:paddingStart="18dp"
     android:paddingTop="12dp"
     android:paddingEnd="18dp"
-    android:paddingBottom="12dp">
+    android:paddingBottom="2dp">
 
     <LinearLayout
         android:layout_width="wrap_content"
@@ -87,7 +90,7 @@
                 android:autoSizeMinTextSize="24sp"
                 android:autoSizeStepGranularity="1sp"
                 android:autoSizeTextType="uniform"
-                android:gravity="end"
+                android:gravity="end|bottom"
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.03"
                 android:maxLines="1"
