@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etAlertPercent: EditText
     private lateinit var etTestSms: EditText
     private lateinit var tvLogs: TextView
+    private lateinit var tvAppVersion: TextView
 
     private val smsPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -61,6 +62,8 @@ class MainActivity : AppCompatActivity() {
         etAlertPercent = findViewById(R.id.etAlertPercent)
         etTestSms = findViewById(R.id.etTestSms)
         tvLogs = findViewById(R.id.tvLogs)
+        tvAppVersion = findViewById(R.id.tvAppVersion)
+        tvAppVersion.text = appVersionLabel()
 
         findViewById<Button>(R.id.btnRequestPermission).setOnClickListener {
             smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
@@ -209,4 +212,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun parseLong(raw: String): Long =
         raw.replace(",", "").trim().toLongOrNull() ?: 0L
+
+    /** Shows the installed app version at the bottom of the main screen, e.g. "v1.4.0". */
+    @Suppress("DEPRECATION")
+    private fun appVersionLabel(): String {
+        val versionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (_: Exception) {
+            null
+        }
+        return if (versionName.isNullOrBlank()) "v$FALLBACK_VERSION_NAME" else "v$versionName"
+    }
+
+    companion object {
+        /** Used only when the package versionName cannot be read. Keep in sync with app/build.gradle.kts. */
+        private const val FALLBACK_VERSION_NAME = "1.4.0"
+    }
 }

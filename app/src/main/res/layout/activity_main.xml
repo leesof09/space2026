@@ -421,5 +421,16 @@
                 android:textColor="#6B7078"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <!-- App version (set dynamically from versionName in MainActivity) -->
+        <TextView
+            android:id="@+id/tvAppVersion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="12dp"
+            android:gravity="center"
+            android:textColor="#8892A0"
+            android:textSize="11sp" />
     </LinearLayout>
 </ScrollView>
