@@ -398,7 +398,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:layout_marginBottom="20dp"
+            android:layout_marginBottom="6dp"
             android:background="#FFFFFF"
             android:orientation="vertical"
             android:padding="16dp">
@@ -420,16 +420,18 @@
                 android:text="아직 수신된 카드 문자가 없어요."
                 android:textColor="#6B7078"
                 android:textSize="12sp" />
-
-            <!-- App version (set dynamically from versionName in MainActivity) -->
-            <TextView
-                android:id="@+id/tvAppVersion"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:layout_marginTop="10dp"
-                android:textColor="#8892A0"
-                android:textSize="11sp" />
         </LinearLayout>
+
+        <!-- App version (outside the Logs card, bottom-right; set dynamically from versionName in MainActivity) -->
+        <TextView
+            android:id="@+id/tvAppVersion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="0dp"
+            android:layout_marginEnd="2dp"
+            android:layout_marginBottom="12dp"
+            android:textColor="#8892A0"
+            android:textSize="11sp" />
     </LinearLayout>
 </ScrollView>
