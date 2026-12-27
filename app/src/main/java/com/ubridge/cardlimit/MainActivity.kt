@@ -213,7 +213,7 @@ class MainActivity : AppCompatActivity() {
     private fun parseLong(raw: String): Long =
         raw.replace(",", "").trim().toLongOrNull() ?: 0L
 
-    /** Shows the installed app version at the bottom of the main screen, e.g. "v1.4.0". */
+    /** Shows the installed app version at the bottom-right of the main screen, e.g. "v1.4.1". */
     @Suppress("DEPRECATION")
     private fun appVersionLabel(): String {
         val versionName = try {
@@ -226,6 +226,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         /** Used only when the package versionName cannot be read. Keep in sync with app/build.gradle.kts. */
-        private const val FALLBACK_VERSION_NAME = "1.4.0"
+        private const val FALLBACK_VERSION_NAME = "1.4.1"
     }
 }
