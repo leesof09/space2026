@@ -22,6 +22,30 @@ object CardSmsParser {
     private val WHITESPACE_REGEX = Regex("""\s+""")
 
     /**
+     * v1.4.2: Hana Card RCS rich-card amount line that omits "원", e.g. "금액 15,000" or
+     * "금액 -15,000". Group 1 is the optional minus sign and group 2 the digits.
+     *
+     * Only a number explicitly labelled "금액" is read this way, so a bare number anywhere else
+     * in the message (date, time, phone number, ...) can never become a transaction amount.
+     */
+    private val LABELED_AMOUNT_REGEX = Regex("""금액\s*:?\s*(-)?\s*([0-9][0-9,]*)""")
+
+    /**
+     * v1.4.2: a card number token whose hidden digits were replaced by '*' (e.g. "1*3*").
+     * Exactly four characters of digits and '*', not glued to more digits or '*' on either side.
+     */
+    private val MASKED_CARD_TOKEN_REGEX = Regex("""(?<![0-9*])[0-9*]{4}(?![0-9*])""")
+
+    /** Masked tokens must keep at least this many real digits visible ("****" never matches). */
+    private const val MASKED_CARD_MIN_VISIBLE_DIGITS = 2
+
+    /** Card labels that may introduce a masked card number ("하나1*3*", "카드1*3*"). */
+    private val CARD_PREFIX_LABELS = listOf("하나", "카드")
+
+    /** Card label plus a masked 4-character card token, e.g. "하나1*3*" or "카드 1*3*". (v1.4.2) */
+    private val MASKED_CARD_KEY_REGEX = Regex("""(?:하나|카드)\s*([0-9*]{4})""")
+
+    /**
      * Other card issuers whose alerts must never be counted as the target Hana Card (v1.3.9).
      * A message naming one of these is dropped unless it is clearly a Hana Card message.
      */
@@ -54,8 +78,12 @@ object CardSmsParser {
     /** Keyword used when the configured keyword list is blank, so an empty list never passes. */
     private val DEFAULT_KEYWORDS = listOf(CardLimitStore.DEFAULT_KEYWORDS)
 
-    /** True when [text] carries a concrete won amount such as "29,000원". */
-    fun hasWonAmount(text: String): Boolean = AMOUNT_REGEX.containsMatchIn(text)
+    /**
+     * True when [text] carries a concrete amount such as "29,000원" or a "금액 29,000" RCS
+     * amount line (v1.4.2, where the "원" suffix is omitted).
+     */
+    fun hasWonAmount(text: String): Boolean =
+        AMOUNT_REGEX.containsMatchIn(text) || LABELED_AMOUNT_REGEX.containsMatchIn(text)
 
     /** Splits the keyword CSV and falls back to the default issuer keyword ("하나") when blank. (v1.3.9) */
     fun resolveKeywordList(keywordsCsv: String): List<String> {
@@ -105,12 +133,76 @@ object CardSmsParser {
         return resolveKeywordList(keywordsCsv).any { raw ->
             val kw = raw.replace(WHITESPACE_REGEX, "")
             if (kw.isEmpty()) return@any false
-            if (isCardSuffixOnlyKeyword(kw)) {
+            val directMatch = if (isCardSuffixOnlyKeyword(kw)) {
                 containsStandaloneCardDigits(normalized, kw)
             } else {
                 normalized.contains(kw, ignoreCase = true)
             }
+            // v1.4.2: a card number whose hidden digits are masked ("하나1*3*") still selects the
+            // card when the keyword ends with its 4 digits ("하나1234" or "1234").
+            directMatch || matchesMaskedCardNumber(text, kw)
         }
+    }
+
+    /**
+     * v1.4.2: matches a masked card number ("하나1*3*", "카드 1*3*", "1*3*") against a keyword
+     * that ends with the card's 4 digits ("하나1234", "1234").
+     *
+     * The rules stay deliberately narrow so another card or a random masked string never matches:
+     * - The keyword must end with exactly 4 digits and contain no other digits; "하나" or "카드"
+     *   in front of them is an optional label prefix.
+     * - The message token is exactly 4 characters of digits and '*', contains at least one '*', and
+     *   keeps at least [MASKED_CARD_MIN_VISIBLE_DIGITS] digits visible (so "****" and "1***"
+     *   are rejected).
+     * - Every visible digit must equal the keyword's digit at the same position: keyword "1234"
+     *   matches "1*3*" but not "9*3*" or "1*4*".
+     * - The token counts only when a card label introduces it ("하나1*3*" / "하나 1*3*" / "카드1*3*")
+     *   or when it stands alone as its own token ("1*3*"). A keyword with a label prefix
+     *   ("하나1234") requires that same label right before the token.
+     */
+    private fun matchesMaskedCardNumber(text: String, keyword: String): Boolean {
+        if (keyword.length < CARD_SUFFIX_LENGTH) return false
+        val cardDigits = keyword.takeLast(CARD_SUFFIX_LENGTH)
+        if (!cardDigits.all { it.isDigit() }) return false
+        val labelPrefix = keyword.dropLast(CARD_SUFFIX_LENGTH)
+        if (labelPrefix.any { it.isDigit() }) return false
+
+        return MASKED_CARD_TOKEN_REGEX.findAll(text).any { match ->
+            val token = match.value
+            if (!isValidMaskedCardToken(token)) return@any false
+            if (!maskedTokenMatchesDigits(token, cardDigits)) return@any false
+            val before = text.substring(0, match.range.first).trimEnd()
+            if (labelPrefix.isNotEmpty()) {
+                before.endsWith(labelPrefix, ignoreCase = true)
+            } else {
+                CARD_PREFIX_LABELS.any { before.endsWith(it, ignoreCase = true) } ||
+                    isStandaloneMaskedToken(text, match.range.first, match.range.last)
+            }
+        }
+    }
+
+    /** True when [token] is a 4-character digits/'*' card token hiding at least two digits. */
+    private fun isValidMaskedCardToken(token: String): Boolean {
+        if (token.length != CARD_SUFFIX_LENGTH) return false
+        if (token.any { !it.isDigit() && it != '*' }) return false
+        if (!token.contains('*')) return false
+        return token.count { it.isDigit() } >= MASKED_CARD_MIN_VISIBLE_DIGITS
+    }
+
+    /** Every visible digit of the masked [token] equals [cardDigits] at the same position. */
+    private fun maskedTokenMatchesDigits(token: String, cardDigits: String): Boolean =
+        token.indices.all { i ->
+            val c = token[i]
+            c == '*' || c == cardDigits[i]
+        }
+
+    /** True when the token at [start]..[end] stands alone: no letter, digit or '*' touches it. */
+    private fun isStandaloneMaskedToken(text: String, start: Int, end: Int): Boolean {
+        val before = text.getOrNull(start - 1)
+        val after = text.getOrNull(end + 1)
+        val beforeOk = before == null || (!before.isDigit() && before != '*' && !before.isLetter())
+        val afterOk = after == null || (!after.isDigit() && after != '*' && !after.isLetter())
+        return beforeOk && afterOk
     }
 
     /**
@@ -155,7 +247,10 @@ object CardSmsParser {
 
     fun parse(body: String, keywordsCsv: String): ParsedSms? {
         val text = body.trim()
-        if (text.isEmpty() || !text.contains("원")) return null
+        if (text.isEmpty()) return null
+        // v1.4.2: RCS rich cards may print the amount without the "원" suffix ("금액 -15,000").
+        // A message still needs a won amount or a number explicitly labelled "금액".
+        if (!text.contains("원") && !LABELED_AMOUNT_REGEX.containsMatchIn(text)) return null
 
         val normalized = text.replace(WHITESPACE_REGEX, "")
 
@@ -184,10 +279,15 @@ object CardSmsParser {
             .replace(CUMULATIVE_REGEX, " ")
             .replace(AVAILABLE_REGEX, " ")
 
-        // Cancel detection: explicit keyword anywhere (whitespace-insensitive, so "취 소" matches)
-        // or a negative amount such as "-10,000원" outside the balance segments.
+        // v1.4.2: amount labelled "금액" outside the balance segments (e.g. "금액 15,000" or
+        // "금액 -15,000" on an RCS rich card). Used when no "...원" amount is present.
+        val labeledAmountMatch = LABELED_AMOUNT_REGEX.find(textWithoutBalances)
+
+        // Cancel detection: explicit keyword anywhere (whitespace-insensitive, so "취 소" matches),
+        // a negative amount such as "-10,000원", or a negative labelled amount "금액 -15,000".
         val hasCancelKeyword = CANCEL_KEYWORD_REGEX.containsMatchIn(normalized)
-        val hasMinusAmount = MINUS_AMOUNT_REGEX.containsMatchIn(textWithoutBalances)
+        val hasMinusAmount = MINUS_AMOUNT_REGEX.containsMatchIn(textWithoutBalances) ||
+            labeledAmountMatch?.groupValues?.get(1) == "-"
         val isCancel = hasCancelKeyword || hasMinusAmount
 
         // Require at least one card-like verb when matching keywords to avoid promo spam.
@@ -202,20 +302,29 @@ object CardSmsParser {
         // v1.3.9 (second layer): require the core card-alert structure —
         // an issuer/card signal (하나0000 card number, "카드" issuer wording) plus a transaction
         // signal (승인/취소/일시불/할부/결제/누적/가능액) — so plain chat lines never parse.
+        // v1.4.2: a masked card number ("하나1*3*") is a card signal just like "하나0000".
+        val maskedCardToken = MASKED_CARD_KEY_REGEX.find(text)?.groupValues?.get(1)
+            ?.takeIf { isValidMaskedCardToken(it) }
         val hasIssuerOrCardSignal = CARD_KEY_REGEX.containsMatchIn(text) ||
+            maskedCardToken != null ||
             normalized.contains("카드") || normalized.contains("원큐페이")
         val hasTransactionSignal = CARD_EVENT_REGEX.containsMatchIn(text) ||
             availableAmount != null || cumulativeAmount != null
         if (!hasIssuerOrCardSignal || !hasTransactionSignal) return null
 
-        // Extract transaction amount (ignore the cumulative/available segments so we grab the actual charge)
+        // Extract transaction amount (ignore the cumulative/available segments so we grab the actual charge).
+        // v1.4.2: fall back to the "금액" labelled amount when the message has no "...원" amount.
         val amountMatch = AMOUNT_REGEX.find(textWithoutBalances)
-        val amount = amountMatch?.groupValues?.get(1)?.toWonLong() ?: 0L
+        val amount = amountMatch?.groupValues?.get(1)?.toWonLong()
+            ?: labeledAmountMatch?.groupValues?.get(2)?.toWonLong()
+            ?: 0L
 
         if (amount <= 0L && cumulativeAmount == null) return null
 
         // Last 4 digits of the card number, extracted at runtime (never hardcoded).
+        // v1.4.2: a masked card number ("하나1*3*") is kept as its own per-card key, "card_1*3*".
         val cardKey = CARD_KEY_REGEX.find(text)?.groupValues?.get(1)?.let { digits -> "card_$digits" }
+            ?: maskedCardToken?.let { token -> "card_$token" }
 
         val snippet = text
             .replace(WHITESPACE_REGEX, " ")
